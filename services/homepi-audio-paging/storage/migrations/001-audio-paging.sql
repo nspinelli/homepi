@@ -83,7 +83,7 @@ INSERT OR IGNORE INTO AUDIO_PAGING_CONFIG (
   DEFAULT_ON_BUSY, IDLE_POLICY, IDLE_WARM_TIMEOUT_MS, DAC_IDLE_CLOSE_DELAY_MS,
   KEEP_LAST_AUDIO_FOR_DEBUG, CREATED_AT, UPDATED_AT
 ) VALUES (
-  1, 0, 'en_US-lessac-medium', 'en_US-lessac-medium', 'default', 2,
+  1, 0, 'en_US-lessac-high', 'en_US-lessac-high', 'default', 2,
   4000, 120, 200, 100,
   'reject', 'always_warm', 1800000, 3000,
   0, datetime('now'), datetime('now')
@@ -93,9 +93,9 @@ INSERT OR IGNORE INTO AUDIO_PAGING_VOICES (
   VOICE_ID, DISPLAY_NAME, LANGUAGE_CODE, QUALITY, MODEL_PATH, CONFIG_PATH,
   INSTALLED, IS_DEFAULT, IS_BUNDLED, LAST_USED_AT, CREATED_AT, UPDATED_AT
 ) VALUES (
-  'en_US-lessac-medium', 'Lessac', 'en-US', 'medium',
-  '/var/lib/homepi/paging/voices/en_US-lessac-medium.onnx',
-  '/var/lib/homepi/paging/voices/en_US-lessac-medium.onnx.json',
+  'en_US-lessac-high', 'Lessac', 'en-US', 'high',
+  '/var/lib/homepi/paging/voices/en_US-lessac-high.onnx',
+  '/var/lib/homepi/paging/voices/en_US-lessac-high.onnx.json',
   1, 1, 1, datetime('now'), datetime('now'), datetime('now')
 );
 

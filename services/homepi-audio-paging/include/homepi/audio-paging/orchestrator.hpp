@@ -46,6 +46,16 @@ class Orchestrator {
   bool is_busy() const;
 
  private:
+  /**
+   * Builds a paging failure payload with Piper and DAC context.
+   * @param job_id Paging job id. Empty for previews.
+   * @param stage Failure stage name.
+   * @param message Short failure code.
+   * @param extra_detail Playback or timeout detail appended to stderr.
+   * @returns JSON object text.
+   */
+  std::string failure_payload(const std::string& job_id, const std::string& stage,
+                              const std::string& message, const std::string& extra_detail) const;
   std::string create_job_id(const std::string& prefix) const;
   void emit_event(const std::string& event_name, const std::string& correlation_id,
                   const std::string& payload_json) const;

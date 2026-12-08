@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 
 import { isSourceEnabled } from "@/lib/is-source-enabled.js";
@@ -18,7 +19,7 @@ import {
   AudioListSectionSkeleton,
   AudioZonesGridSkeleton,
 } from "@/components/audio/audio-page-skeletons.js";
-import { AUDIO_SECTION_TABS } from "@/components/audio/audio-section-tabs.js";
+import { AUDIO_SECTION_TABS, audioSectionFromSearch } from "@/components/audio/audio-section-tabs.js";
 import { AudioBottomNav } from "@/components/audio/audio-bottom-nav.js";
 import { SourceCard } from "@/components/audio/source-card.js";
 import { SourceEditSheet } from "@/components/audio/source-edit-sheet.js";
@@ -76,7 +77,17 @@ export function AudioPage(): React.JSX.Element {
     isZoneSendingAudio,
   } = useAudioModule();
   const paging = usePagingModule();
-  const [activeTab, setActiveTab] = useState("zones");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = audioSectionFromSearch(searchParams.get("section"));
+  const setActiveTab = (value: string): void => {
+    const next = new URLSearchParams(searchParams);
+    if (value === "zones") {
+      next.delete("section");
+    } else {
+      next.set("section", value);
+    }
+    setSearchParams(next, { replace: true });
+  };
   const [showDisabled, setShowDisabled] = useState(false);
   const [showDisabledSources, setShowDisabledSources] = useState(false);
   const [editZoneNumber, setEditZoneNumber] = useState<number | null>(null);

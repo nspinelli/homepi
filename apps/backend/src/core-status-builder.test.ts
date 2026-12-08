@@ -18,12 +18,12 @@ describe("buildHealthReportFromSnapshot", () => {
           lastUpdated: new Date().toISOString(),
         },
         {
-          module: "contact-sensors",
-          displayName: "Contact Sensors",
-          icon: "/sensors-module.png?v=3",
+          module: "planned-extra",
+          displayName: "Planned Extra",
+          icon: "/planned.png",
           status: "offline",
           planned: true,
-          userMessage: "homepi-sensors is planned but not installed yet.",
+          userMessage: "planned-extra is planned but not installed yet.",
           capabilities: [],
           lastUpdated: new Date().toISOString(),
         },
@@ -38,6 +38,6 @@ describe("buildHealthReportFromSnapshot", () => {
     );
 
     expect(report.status).toBe("degraded");
-    expect(report.checks.find((check) => check.name === "contact-sensors")?.status).toBe("warn");
+    expect(report.checks.find((check) => check.name === "planned-extra")?.status).toBe("warn");
   });
 });

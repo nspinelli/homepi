@@ -633,6 +633,21 @@ std::optional<int> MetadataStateRepository::record_play_history(
                                            snapshot.cover_art_id + ".jpg"
                                      : snapshot.cover_art_path;
 
+  sqlite3_stmt* existing = nullptr;
+  const char* existing_sql =
+      "SELECT id FROM audio_play_history WHERE zone_id = ? AND track_id = ? AND started_at = ? "
+      "ORDER BY id DESC LIMIT 1;";
+  if (sqlite3_prepare_v2(db_->handle(), existing_sql, -1, &existing, nullptr) == SQLITE_OK) {
+    sqlite3_bind_int(existing, 1, snapshot.owner_zone_id);
+    sqlite3_bind_text(existing, 2, history_track_id.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(existing, 3, started_at.c_str(), -1, SQLITE_TRANSIENT);
+    const bool duplicate = sqlite3_step(existing) == SQLITE_ROW;
+    sqlite3_finalize(existing);
+    if (duplicate) {
+      return std::nullopt;
+    }
+  }
+
   sqlite3_stmt* stmt = nullptr;
   const char* insert_sql =
       "INSERT INTO audio_play_history "

@@ -40,10 +40,10 @@ Full fresh-Pi path: [scripts/fresh-pi-runbook.md](scripts/fresh-pi-runbook.md). 
 | Layer | systemd units |
 |-------|---------------|
 | SSH hardening | `homepi-ensure-ssh` |
-| Platform | `homepi-broker`, `homepi-health`, `homepi-audio`, `homepi-sensors` |
+| Platform | `homepi-broker`, `homepi-health`, `homepi-audio` |
 | Native | `homepi-usb-devices`, `homepi-nqptp`, `homepi-pcm-router`, `homepi-metadata`, `homepi-hifi-serial`, `homepi-shairport-supervisor`, `homepi-audio-orchestrator`, `homepi-audio-paging` |
 | Web | `nginx`, `homepi-backend` |
-| Supporting | `mosquitto`, `avahi-daemon`, `avahi-homepi-alias` |
+| Supporting | `avahi-daemon`, `avahi-homepi-alias` |
 
 Preflight (backups, SSH checks) and prerequisites run automatically. See [scripts/scripts-install-readme.md](scripts/scripts-install-readme.md) for SSH/ALSA safety and recovery.
 

@@ -1,12 +1,22 @@
 {
   "voices": [
     {
+      "voiceId": "en_US-lessac-high",
+      "displayName": "Lessac",
+      "languageCode": "en-US",
+      "accent": "US English",
+      "quality": "high",
+      "isBundled": true,
+      "sampleAvailable": true,
+      "sampleUrl": "https://rhasspy.github.io/piper-samples/samples/en/en_US/lessac/high/sample.wav"
+    },
+    {
       "voiceId": "en_US-lessac-medium",
       "displayName": "Lessac",
       "languageCode": "en-US",
       "accent": "US English",
       "quality": "medium",
-      "isBundled": true,
+      "isBundled": false,
       "sampleAvailable": true,
       "sampleUrl": "https://rhasspy.github.io/piper-samples/samples/en/en_US/lessac/medium/sample.wav"
     },

@@ -18,9 +18,9 @@ struct ServiceConfig {
   std::string voices_root = "/var/lib/homepi/paging/voices";
   std::string chimes_root = "/var/lib/homepi/paging/chimes";
   std::string piper_binary = "piper";
-  std::string piper_default_voice = "/var/lib/homepi/paging/voices/en_US-lessac-medium.onnx";
+  std::string piper_default_voice = "/var/lib/homepi/paging/voices/en_US-lessac-high.onnx";
   std::string piper_default_config =
-      "/var/lib/homepi/paging/voices/en_US-lessac-medium.onnx.json";
+      "/var/lib/homepi/paging/voices/en_US-lessac-high.onnx.json";
   std::string alsa_device = "plug:AudioPaging";
   std::string log_level = "INFO";
   bool always_warm_default = true;

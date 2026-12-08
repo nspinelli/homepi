@@ -125,14 +125,15 @@ export class AudioRoutes {
       const historyCoverMatch = pathname.match(/^\/api\/audio\/history\/(\d+)\/cover$/);
       if (req.method === "GET" && historyCoverMatch) {
         const historyId = Number(historyCoverMatch[1]);
+        const url = new URL(req.url ?? "", "http://localhost");
+        const version = url.searchParams.get("v") ?? "";
+        const versionArtId = version.startsWith("sha256-") ? version.slice("sha256-".length) : "";
         const history = await this.deps.metadataClient.getHistory(correlationId, 20);
         const entry = history?.entries.find((row) => row.id === historyId);
+        const artId = entry?.coverArtId || versionArtId;
         const cacheDir = this.deps.config.runtime.paths.cacheDir;
         const coverCandidates = [
-          entry?.coverArtId
-            ? `${cacheDir}/metadata/artwork/sha256-${entry.coverArtId}.jpg`
-            : "",
-          `${cacheDir}/metadata/artwork/current.jpg`,
+          artId ? `${cacheDir}/metadata/artwork/sha256-${artId}.jpg` : "",
         ].filter(Boolean);
         const cover = await readFirstCover(coverCandidates);
         if (!cover || cover.length === 0) {

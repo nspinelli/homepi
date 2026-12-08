@@ -229,10 +229,6 @@ function formatEventMessage(event: EventEnvelope): string {
     }
   }
 
-  if (event.topic.startsWith("homepi.sensors.")) {
-    return `${event.topic}: ${event.event}`;
-  }
-
   if (event.topic.startsWith("homepi.health.")) {
     return String(event.payload.userMessage ?? `Health update: ${event.event}`);
   }

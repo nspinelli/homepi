@@ -2,6 +2,7 @@
 Description=HomePi Home Audio Module Facade
 After=network-online.target
 Wants=network-online.target homepi-hifi-serial.service homepi-pcm-router.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -10,7 +11,7 @@ Group=homepi
 RuntimeDirectory=homepi/audio
 RuntimeDirectoryMode=0750
 ExecStart=/usr/bin/node /opt/homepi/services/audio/homepi-audio/dist/main.js
-Restart=on-failure
+Restart=always
 RestartSec=2
 Environment=NODE_ENV=production
 

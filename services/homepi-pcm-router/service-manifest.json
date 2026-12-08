@@ -9,7 +9,7 @@
   },
   "systemd": {
     "unitName": "homepi-pcm-router.service",
-    "restart": "on-failure",
+    "restart": "always",
     "restartSec": 2
   }
 }

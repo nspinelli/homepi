@@ -15,8 +15,8 @@ enum class ResourceState { Disabled, Cold, Warm, Active };
 /** Persistent service configuration row loaded from SQLite. */
 struct PagingConfig {
   bool enabled = false;
-  std::string default_voice_id = "en_US-lessac-medium";
-  std::string active_voice_id = "en_US-lessac-medium";
+  std::string default_voice_id = "en_US-lessac-high";
+  std::string active_voice_id = "en_US-lessac-high";
   std::string active_chime_id = "default";
   int max_installed_voices = 2;
   int max_text_length = 4000;

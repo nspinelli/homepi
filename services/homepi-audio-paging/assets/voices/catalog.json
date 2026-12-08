@@ -1,6 +1,17 @@
 {
   "voices": [
     {
+      "voiceId": "en_US-lessac-high",
+      "displayName": "Lessac",
+      "languageCode": "en-US",
+      "quality": "high",
+      "installed": true,
+      "bundled": true,
+      "modelPath": "/var/lib/homepi/paging/voices/en_US-lessac-high.onnx",
+      "configPath": "/var/lib/homepi/paging/voices/en_US-lessac-high.onnx.json",
+      "sampleUrl": null
+    },
+    {
       "voiceId": "en_US-lessac-medium",
       "displayName": "Lessac",
       "languageCode": "en-US",

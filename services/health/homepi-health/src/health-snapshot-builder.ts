@@ -129,9 +129,6 @@ const CAPABILITY_LABELS: Record<string, string> = {
   airplay: "AirPlay",
   "pcm-routing": "PCM Routing",
   paging: "Paging",
-  "contact-detection": "Contact Detection",
-  "tamper-fault": "Tamper / Fault",
-  "homekit-bridge": "HomeKit Bridge",
 };
 
 /**

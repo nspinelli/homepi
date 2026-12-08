@@ -9,6 +9,7 @@ find_package(Threads REQUIRED)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
   pkg_check_modules(ALSA alsa)
+  pkg_check_modules(SOXR soxr)
 endif()
 
 set(HOMEPI_LOGGING_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../core/logging/cpp")
@@ -48,6 +49,13 @@ if(ALSA_FOUND)
   target_link_directories(homepi-audio-paging PRIVATE ${ALSA_LIBRARY_DIRS})
   target_link_libraries(homepi-audio-paging PRIVATE ${ALSA_LIBRARIES})
   target_compile_definitions(homepi-audio-paging PRIVATE HOMEPI_AUDIO_PAGING_HAS_ALSA=1)
+endif()
+
+if(SOXR_FOUND)
+  target_include_directories(homepi-audio-paging PRIVATE ${SOXR_INCLUDE_DIRS})
+  target_link_directories(homepi-audio-paging PRIVATE ${SOXR_LIBRARY_DIRS})
+  target_link_libraries(homepi-audio-paging PRIVATE ${SOXR_LIBRARIES})
+  target_compile_definitions(homepi-audio-paging PRIVATE HOMEPI_AUDIO_PAGING_HAS_SOXR=1)
 endif()
 
 target_link_libraries(homepi-audio-paging PRIVATE

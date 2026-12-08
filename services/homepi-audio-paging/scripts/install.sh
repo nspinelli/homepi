@@ -24,7 +24,7 @@ require_root() {
 }
 
 ensure_build_deps() {
-  ensure_build_deps_skip_if_prereqs cmake g++ pkg-config libsqlite3-dev
+  ensure_build_deps_skip_if_prereqs cmake g++ pkg-config libsqlite3-dev libsoxr-dev libasound2-dev
 }
 
 build_binary() {
@@ -52,6 +52,8 @@ install_files() {
   install -m 0644 "${SERVICE_ROOT}/config/service-config.json" "${INSTALL_ROOT}/config/service-config.json"
   install -m 0644 "${SERVICE_ROOT}/storage/migrations/001-audio-paging.sql" \
     "${INSTALL_ROOT}/storage/migrations/001-audio-paging.sql"
+  install -m 0644 "${SERVICE_ROOT}/storage/migrations/002-lessac-high.sql" \
+    "${INSTALL_ROOT}/storage/migrations/002-lessac-high.sql"
   install -m 0644 "${SERVICE_ROOT}/assets/voices/catalog.json" "${INSTALL_ROOT}/assets/voices/catalog.json"
   if [[ -f "${SERVICE_ROOT}/assets/chimes/default.wav" ]]; then
     install -m 0644 "${SERVICE_ROOT}/assets/chimes/default.wav" "${INSTALL_ROOT}/assets/chimes/default.wav"
@@ -102,16 +104,16 @@ install_piper_runtime() {
 
 ensure_default_voice() {
   local voice_dir="${PAGING_ROOT}/voices"
-  local model="${voice_dir}/en_US-lessac-medium.onnx"
-  local config="${voice_dir}/en_US-lessac-medium.onnx.json"
+  local model="${voice_dir}/en_US-lessac-high.onnx"
+  local config="${voice_dir}/en_US-lessac-high.onnx.json"
   if [[ -f "${model}" && -f "${config}" ]]; then
     log "Default voice already present"
     return
   fi
-  log "Downloading bundled default voice en_US-lessac-medium"
-  local base="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium"
-  curl -fsSL -o "${model}" "${base}/en_US-lessac-medium.onnx"
-  curl -fsSL -o "${config}" "${base}/en_US-lessac-medium.onnx.json"
+  log "Downloading bundled default voice en_US-lessac-high"
+  local base="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/high"
+  curl -fsSL -o "${model}" "${base}/en_US-lessac-high.onnx"
+  curl -fsSL -o "${config}" "${base}/en_US-lessac-high.onnx.json"
 }
 
 sync_alsa_user_config() {

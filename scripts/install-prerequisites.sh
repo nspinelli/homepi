@@ -15,7 +15,7 @@ APT_PACKAGES=(
   libpopt-dev libconfig-dev libavahi-client-dev libssl-dev libsoxr-dev
   libplist-dev libsodium-dev libavutil-dev libavcodec-dev libavformat-dev
   uuid-dev libgcrypt20-dev sqlite3 netcat-openbsd
-  mosquitto mosquitto-clients nginx avahi-daemon avahi-utils libnss-mdns curl
+  nginx avahi-daemon avahi-utils libnss-mdns curl
 )
 
 usage() {
@@ -53,10 +53,11 @@ ensure_dialout_group() {
   fi
 }
 
-enable_mosquitto() {
-  systemctl enable mosquitto
-  systemctl start mosquitto
-  log "mosquitto enabled and started"
+disable_mosquitto() {
+  if systemctl list-unit-files mosquitto.service >/dev/null 2>&1; then
+    systemctl disable --now mosquitto >/dev/null 2>&1 || true
+    log "mosquitto disabled; AirPlay no longer uses MQTT"
+  fi
 }
 
 setup_node_tooling() {
@@ -78,7 +79,7 @@ main() {
   log "Installing HomePi prerequisites"
   ensure_apt_packages "${APT_PACKAGES[@]}"
   setup_node_tooling
-  enable_mosquitto
+  disable_mosquitto
   ensure_dialout_group
 
   echo ""

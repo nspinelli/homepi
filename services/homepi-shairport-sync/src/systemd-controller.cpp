@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+#include "homepi/log.hpp"
+
 namespace homepi::shairport_sync {
 
 namespace {
@@ -23,7 +25,11 @@ void SystemdController::stop_all_zones(int zone_count) const {
 }
 
 void SystemdController::start_zones(const std::vector<int>& zone_numbers) const {
+  homepi::logging::Logger logger("homepi-shairport-supervisor");
   for (int zone : zone_numbers) {
+    logger.log(homepi::logging::LogLevel::INFO, "shairport.supervisor", "zone_unit_start",
+               "zone-" + std::to_string(zone), "starting shairport zone unit",
+               "{\"zone\":" + std::to_string(zone) + "}");
     run_systemctl("start homepi-shairport@" + std::to_string(zone) + ".service");
   }
 }

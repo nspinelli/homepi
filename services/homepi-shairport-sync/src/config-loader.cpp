@@ -100,7 +100,7 @@ ServiceConfig load_service_config(const std::string& config_path) {
     config.upstream_version = "4.3.6";
   }
 
-  config.health_interval_sec = json_get_int(shairport_section, "healthIntervalSec", 30);
+  config.health_interval_sec = json_get_int(shairport_section, "healthIntervalSec", 10);
   config.zone_count = json_get_int(shairport_section, "zoneCount", 16);
 
   return config;

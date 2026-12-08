@@ -142,7 +142,8 @@ int Service::run() {
   fs::create_directories(config_.chimes_root, ec);
   fs::create_directories(config_.socket_dir, ec);
 
-  const std::string migration_sql = read_file("storage/migrations/001-audio-paging.sql");
+  const std::string migration_sql = read_file("storage/migrations/001-audio-paging.sql") +
+                                   "\n" + read_file("storage/migrations/002-lessac-high.sql");
   repository_ = std::make_unique<PagingRepository>(config_.database_path, migration_sql);
   usb_client_ = std::make_unique<UsbAssignmentsClient>(config_.usb_devices_socket);
   piper_worker_ = std::make_unique<PiperWorker>(config_.piper_binary, config_.piper_default_voice,

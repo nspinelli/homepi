@@ -1,14 +1,11 @@
 import {
   Airplay,
   Cable,
-  DoorOpen,
   Globe,
   HeartPulse,
-  Home,
   Megaphone,
   Radio,
   Server,
-  ShieldAlert,
   Speaker,
   Usb,
   type LucideIcon,
@@ -20,9 +17,6 @@ const CAPABILITY_ICONS: Record<string, LucideIcon> = {
   airplay: Airplay,
   "pcm-routing": Cable,
   paging: Megaphone,
-  "contact-detection": DoorOpen,
-  "tamper-fault": ShieldAlert,
-  "homekit-bridge": Home,
 };
 
 /** Lucide icons keyed by platform service name. */

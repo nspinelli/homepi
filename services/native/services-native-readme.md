@@ -17,7 +17,7 @@ Installed by `scripts/install-services.sh` (via `install-operational.sh`):
 | Audio orchestrator | `homepi-audio-orchestrator` | broker subscribe only |
 | Audio paging | `homepi-audio-paging` | `/run/homepi/audio/paging.sock` |
 
-**Platform services (Node):** `homepi-broker`, `homepi-health`, `homepi-audio`, `homepi-sensors` — installed by `scripts/install-node-services.sh`
+**Platform services (Node):** `homepi-broker`, `homepi-health`, `homepi-audio` — installed by `scripts/install-node-services.sh`
 
 **SSH hardening:** `homepi-ensure-ssh` — `scripts/install-ensure-ssh.sh` (via `install-operational.sh`)
 

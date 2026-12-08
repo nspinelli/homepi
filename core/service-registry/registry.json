@@ -8,14 +8,6 @@
       "commandSocket": "/run/homepi/audio/audio.sock",
       "icon": "/audio-controller.png",
       "capabilities": ["zone-control", "airplay", "pcm-routing", "paging"]
-    },
-    {
-      "id": "contact-sensors",
-      "displayName": "Contact Sensors",
-      "facadeService": "homepi-sensors",
-      "commandSocket": "/run/homepi/sensors/sensors.sock",
-      "icon": "/sensors-module.png?v=3",
-      "capabilities": ["contact-detection", "tamper-fault", "homekit-bridge"]
     }
   ],
   "services": [
@@ -59,26 +51,6 @@
       "userFacingFailureCategory": "audio"
     },
     {
-      "name": "homepi-sensors",
-      "module": "contact-sensors",
-      "unit": "homepi-sensors.service",
-      "role": "module-facade",
-      "commandSocket": "/run/homepi/sensors/sensors.sock",
-      "critical": true,
-      "capabilitiesAffected": ["contact-detection", "tamper-fault", "homekit-bridge"],
-      "userFacingFailureCategory": "sensors"
-    },
-    {
-      "name": "homepi-homekit",
-      "module": "platform",
-      "unit": "homepi-homekit.service",
-      "role": "platform-bridge",
-      "commandSocket": "/run/homepi/homekit/homekit.sock",
-      "critical": false,
-      "capabilitiesAffected": ["homekit-bridge"],
-      "userFacingFailureCategory": "platform"
-    },
-    {
       "name": "homepi-hifi-serial",
       "module": "audio",
       "unit": "homepi-hifi-serial.service",
@@ -94,7 +66,7 @@
       "unit": "homepi-pcm-router.service",
       "role": "data-plane",
       "commandSocket": "/run/homepi/audio/pcm-router.sock",
-      "critical": false,
+      "critical": true,
       "capabilitiesAffected": ["pcm-routing"],
       "userFacingFailureCategory": "audio"
     },
@@ -123,7 +95,7 @@
       "module": "audio",
       "unit": "homepi-nqptp.service",
       "role": "hardware-controller",
-      "critical": false,
+      "critical": true,
       "capabilitiesAffected": ["airplay"],
       "userFacingFailureCategory": "audio"
     },
@@ -132,7 +104,7 @@
       "module": "audio",
       "unit": "homepi-shairport-supervisor.service",
       "role": "hardware-controller",
-      "critical": false,
+      "critical": true,
       "capabilitiesAffected": ["airplay"],
       "userFacingFailureCategory": "audio"
     },
@@ -150,7 +122,7 @@
       "module": "audio",
       "unit": "homepi-audio-orchestrator.service",
       "role": "hardware-controller",
-      "critical": false,
+      "critical": true,
       "capabilitiesAffected": ["zone-control", "airplay"],
       "userFacingFailureCategory": "audio"
     },

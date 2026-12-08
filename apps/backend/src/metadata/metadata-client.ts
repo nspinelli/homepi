@@ -26,6 +26,10 @@ export interface PlayHistoryEntry {
   coverArtId?: string;
   durationMs: number;
   playedAt?: string;
+  /** Whether cover art was stored for this row. */
+  hasCoverArt?: boolean;
+  /** Relative cover URL for this history row. */
+  coverArtUrl?: string;
 }
 
 /**
@@ -212,6 +216,9 @@ export class MetadataClient {
                 clientName: typeof row.clientName === "string" ? row.clientName : undefined,
                 durationMs: typeof row.durationMs === "number" ? row.durationMs : 0,
                 playedAt: typeof row.playedAt === "string" ? row.playedAt : undefined,
+                hasCoverArt: row.hasCoverArt === true,
+                coverArtId: typeof row.coverArtId === "string" ? row.coverArtId : undefined,
+                coverArtUrl: typeof row.coverArtUrl === "string" ? row.coverArtUrl : undefined,
               });
             }
             finish({

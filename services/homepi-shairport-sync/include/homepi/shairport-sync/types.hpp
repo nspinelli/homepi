@@ -30,7 +30,7 @@ struct ServiceConfig {
   std::string hooks_dir = "/opt/homepi/services/shairport/bin/hooks";
   std::string shairport_binary = "/opt/homepi/services/shairport/bin/shairport-sync";
   std::string upstream_version = "4.3.6";
-  int health_interval_sec = 30;
+  int health_interval_sec = 10;
   int zone_count = 16;
 };
 

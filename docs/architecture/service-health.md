@@ -43,7 +43,7 @@ Example service entry:
 
 ## Module rollup
 
-Client modules (`audio`, `contact-sensors`) aggregate capability health from internal services. Each module includes `displayName`, `icon`, and `capabilities[]` for the status UI.
+The audio module aggregates capability health from internal services. Each module includes `displayName`, `icon`, and `capabilities[]` for the status UI.
 
 ## C++ native services
 

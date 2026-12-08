@@ -6,20 +6,18 @@ An unrelated service failure must not disrupt other HomePi modules.
 
 ## Client-facing module facades
 
-Only two modules are user-facing:
+Home Audio is the only user-facing module:
 
 | Module | Facade | Socket |
 |--------|--------|--------|
 | Home Audio | `homepi-audio` | `/run/homepi/audio/audio.sock` |
-| Contact Sensors | `homepi-sensors` | `/run/homepi/sensors/sensors.sock` |
 
 ## Failure boundaries
 
 | Failure | Expected isolation |
 |---------|-------------------|
 | PCM router offline | Zone control and AirPlay may continue; paging may degrade |
-| Hi-Fi controller offline | PCM may run; sensors unaffected |
-| HomeKit bridge offline | Contact detection continues in HomePi UI |
+| Hi-Fi controller offline | PCM may run |
 | Broker offline | Direct commands continue; live UI updates degrade |
 | Database offline | Runtime hardware control continues where safe; settings writes fail cleanly |
 | Health observer offline | Backend reports degraded health monitoring; modules continue |

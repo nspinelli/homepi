@@ -27,9 +27,11 @@ class ServiceSocketClient {
    * Sends a PCM router routing command and returns the first response line.
    * @param method Routing method such as route_start or route_end.
    * @param zone_id Target zone id.
+   * @param correlation_id Session id forwarded from the AirPlay hook.
    * @returns Response line or empty on failure.
    */
-  std::string pcm_route(const std::string& method, int zone_id) const;
+  std::string pcm_route(const std::string& method, int zone_id,
+                        const std::string& correlation_id) const;
 
   /**
    * Extracts ownerZoneId from a PCM snapshot response envelope.
@@ -54,9 +56,10 @@ class ServiceSocketClient {
    * Dispatches a typed Hi-Fi command without blocking the caller.
    * @param event Typed command event name.
    * @param payload_json Inner JSON fields without braces, e.g. "zoneNumber":3,"power":true.
+   * @param correlation_id Session id shared with the PCM route for this AirPlay event.
    */
-  void execute_hifi_command_async(const std::string& event,
-                                  const std::string& payload_json) const;
+  void execute_hifi_command_async(const std::string& event, const std::string& payload_json,
+                                  const std::string& correlation_id) const;
 
   /** Sends the NQPTP play-begin control message. */
   void nqptp_play_begin() const;

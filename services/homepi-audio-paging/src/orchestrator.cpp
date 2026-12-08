@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
+#include <sstream>
 #include <thread>
 
 #include "homepi/audio-paging/chime-player.hpp"
@@ -13,8 +13,6 @@
 #include "homepi/audio-paging/piper-worker.hpp"
 #include "homepi/audio-paging/resource-manager.hpp"
 #include "homepi/events/event-emitter.hpp"
-
-namespace fs = std::filesystem;
 
 namespace homepi::audio_paging {
 
@@ -56,6 +54,32 @@ void Orchestrator::emit_event(const std::string& event_name, const std::string& 
   emitter_->emit("audio.paging", event_name, correlation_id, payload_json);
 }
 
+std::string Orchestrator::failure_payload(const std::string& job_id, const std::string& stage,
+                                          const std::string& message,
+                                          const std::string& extra_detail) const {
+  const PiperFailure failure = piper_worker_ == nullptr ? PiperFailure{} : piper_worker_->last_failure();
+  std::string detail = failure.stderr_tail;
+  if (!extra_detail.empty()) {
+    if (!detail.empty()) {
+      detail += "\n";
+    }
+    detail += extra_detail;
+  }
+  const std::string voice = failure.voice_model.empty() && piper_worker_ != nullptr
+                                ? piper_worker_->loaded_voice_model()
+                                : failure.voice_model;
+  std::ostringstream out;
+  out << "{\"jobId\":\"" << json_escape(job_id) << "\""
+      << ",\"stage\":\"" << json_escape(stage) << "\""
+      << ",\"message\":\"" << json_escape(message) << "\""
+      << ",\"exitCode\":" << failure.exit_code
+      << ",\"stderrTail\":\"" << json_escape(detail) << "\""
+      << ",\"voicePath\":\"" << json_escape(voice) << "\""
+      << ",\"alsaDevice\":\""
+      << json_escape(pcm_player_ == nullptr ? "" : pcm_player_->alsa_device()) << "\"}";
+  return out.str();
+}
+
 void Orchestrator::handle_speak(const SpeakCommand& command, const PagingStatus& status) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (busy_) {
@@ -91,7 +115,7 @@ void Orchestrator::handle_speak(const SpeakCommand& command, const PagingStatus&
                                 config.keep_last_audio_for_debug);
   if (!output.has_value()) {
     emit_event("audio.paging.failed", command.correlation_id,
-               "{\"jobId\":\"" + job_id + "\",\"stage\":\"tts\",\"message\":\"piper_failed\"}");
+               failure_payload(job_id, "tts", "piper_failed", ""));
     repository_->mark_job_failed(job_id, "tts", "piper_failed");
     busy_ = false;
     resource_manager_->force_cold();
@@ -102,12 +126,8 @@ void Orchestrator::handle_speak(const SpeakCommand& command, const PagingStatus&
 
   if (!status.dac_connected || hifi_controller_->external_page_active()) {
     emit_event("audio.paging.failed", command.correlation_id,
-               "{\"jobId\":\"" + job_id +
-                   "\",\"stage\":\"readiness\",\"message\":\"paging_not_ready\"}");
+               failure_payload(job_id, "readiness", "paging_not_ready", ""));
     repository_->mark_job_failed(job_id, "readiness", "paging_not_ready");
-    if (fs::exists(output->raw_path)) {
-      fs::remove(output->raw_path);
-    }
     busy_ = false;
     resource_manager_->on_job_finished(config);
     return;
@@ -119,11 +139,8 @@ void Orchestrator::handle_speak(const SpeakCommand& command, const PagingStatus&
   if (!hifi_controller_->wait_for_page_playback_ready(page_on_timeout_ms_,
                                                       page_playback_settle_ms(config))) {
     emit_event("audio.paging.failed", command.correlation_id,
-               "{\"jobId\":\"" + job_id + "\",\"stage\":\"page_on\",\"message\":\"page_on_timeout\"}");
+               failure_payload(job_id, "page_on", "page_on_timeout", "page_on_timeout"));
     repository_->mark_job_failed(job_id, "page_on", "page_on_timeout");
-    if (fs::exists(output->raw_path)) {
-      fs::remove(output->raw_path);
-    }
     busy_ = false;
     resource_manager_->on_job_finished(config);
     return;
@@ -142,13 +159,11 @@ void Orchestrator::handle_speak(const SpeakCommand& command, const PagingStatus&
 
   emit_event("audio.paging.playback.started", command.correlation_id,
              "{\"jobId\":\"" + job_id + "\",\"jobType\":\"speak\"}");
-  const bool played = pcm_player_->play_raw_file(output->raw_path, output->sample_rate_hz);
-  if (!config.keep_last_audio_for_debug && fs::exists(output->raw_path)) {
-    fs::remove(output->raw_path);
-  }
+  std::string playback_error;
+  const bool played = pcm_player_->play_pcm(output->pcm, output->sample_rate_hz, &playback_error);
   if (!played) {
     emit_event("audio.paging.failed", command.correlation_id,
-               "{\"jobId\":\"" + job_id + "\",\"stage\":\"playback\",\"message\":\"aplay_failed\"}");
+               failure_payload(job_id, "playback", "aplay_failed", playback_error));
     repository_->mark_job_failed(job_id, "playback", "aplay_failed");
     hifi_controller_->request_page_off(command.correlation_id);
     hifi_controller_->wait_for_page_off(page_off_timeout_ms_);
@@ -209,7 +224,7 @@ void Orchestrator::handle_chime(const ChimeCommand& command, const PagingStatus&
   if (!hifi_controller_->wait_for_page_playback_ready(page_on_timeout_ms_,
                                                       page_playback_settle_ms(config))) {
     emit_event("audio.paging.failed", command.correlation_id,
-               "{\"jobId\":\"" + job_id + "\",\"stage\":\"page_on\",\"message\":\"page_on_timeout\"}");
+               failure_payload(job_id, "page_on", "page_on_timeout", "page_on_timeout"));
     repository_->mark_job_failed(job_id, "page_on", "page_on_timeout");
     busy_ = false;
     resource_manager_->on_job_finished(config);
@@ -222,7 +237,7 @@ void Orchestrator::handle_chime(const ChimeCommand& command, const PagingStatus&
   const bool chime_played = chime_player_->play(chime->file_path);
   if (!chime_played) {
     emit_event("audio.paging.failed", command.correlation_id,
-               "{\"jobId\":\"" + job_id + "\",\"stage\":\"playback\",\"message\":\"aplay_failed\"}");
+               failure_payload(job_id, "playback", "aplay_failed", "aplay_failed"));
     repository_->mark_job_failed(job_id, "playback", "aplay_failed");
     hifi_controller_->request_page_off(command.correlation_id);
     hifi_controller_->wait_for_page_off(page_off_timeout_ms_);
@@ -268,7 +283,7 @@ bool Orchestrator::handle_preview_chime(const ChimeCommand& command) {
                "{\"chimeId\":\"" + json_escape(chime_id) + "\",\"preview\":true}");
   } else {
     emit_event("audio.paging.failed", command.correlation_id,
-               "{\"stage\":\"playback\",\"message\":\"aplay_failed\"}");
+               failure_payload("", "playback", "aplay_failed", "aplay_failed"));
   }
   return ok;
 }
@@ -288,11 +303,8 @@ bool Orchestrator::handle_preview_voice(const PreviewVoiceCommand& command) {
   if (!output.has_value()) {
     return false;
   }
-  const bool ok = pcm_player_->play_raw_file(output->raw_path, output->sample_rate_hz);
-  if (!config.keep_last_audio_for_debug && fs::exists(output->raw_path)) {
-    fs::remove(output->raw_path);
-  }
-  return ok;
+  std::string playback_error;
+  return pcm_player_->play_pcm(output->pcm, output->sample_rate_hz, &playback_error);
 }
 
 bool Orchestrator::handle_reload_voice(const ReloadVoiceCommand& command) {

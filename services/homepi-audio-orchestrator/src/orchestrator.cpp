@@ -40,10 +40,9 @@ Orchestrator::Orchestrator(ServiceConfig config, ServiceSocketClient client,
 void Orchestrator::publish_hifi_command(const std::string& event,
                                         const std::string& payload_json,
                                         const std::string& correlation_id) const {
-  (void)correlation_id;
   // Use the Hi-Fi command socket directly. Publishing back through the broker from
   // inside the broker subscribe callback is unreliable on the shared connection.
-  client_.execute_hifi_command_async(event, payload_json);
+  client_.execute_hifi_command_async(event, payload_json, correlation_id);
 }
 
 void Orchestrator::refresh_airplay_source() {
@@ -73,13 +72,14 @@ void Orchestrator::handle_event_line(const std::string& line) {
   const std::string topic = line.substr(topic_value_start, topic_value_end - topic_value_start);
   const std::string event = parse_event_name(line);
   const std::string payload = parse_payload_json(line);
+  const std::string correlation_id = parse_string_field(line, "correlationId");
 
   if (topic == "modules.shairport.session") {
-    handle_session_event(event, payload);
+    handle_session_event(event, payload, correlation_id);
     return;
   }
   if (topic == "modules.shairport.volume") {
-    handle_volume_event(payload);
+    handle_volume_event(payload, correlation_id);
     return;
   }
   if (topic == "modules.zone.config") {
@@ -92,30 +92,32 @@ void Orchestrator::handle_event_line(const std::string& line) {
 }
 
 void Orchestrator::handle_session_event(const std::string& event,
-                                        const std::string& payload_json) {
+                                        const std::string& payload_json,
+                                        const std::string& correlation_id) {
   const int zone_id = parse_int_field(payload_json, "zoneId");
   if (zone_id <= 0) {
     return;
   }
 
   if (event == "active_begin") {
-    on_active_begin(zone_id);
+    on_active_begin(zone_id, correlation_id);
   } else if (event == "play_begin") {
-    on_play_begin(zone_id);
+    on_play_begin(zone_id, correlation_id);
   } else if (event == "play_end") {
     on_play_end(zone_id);
   } else if (event == "active_end") {
-    on_active_end(zone_id);
+    on_active_end(zone_id, correlation_id);
   }
 }
 
-void Orchestrator::handle_volume_event(const std::string& payload_json) {
+void Orchestrator::handle_volume_event(const std::string& payload_json,
+                                       const std::string& correlation_id) {
   const int zone_id = parse_int_field(payload_json, "zoneId");
   const std::string volume_db = parse_string_field(payload_json, "volumeDb");
   if (zone_id <= 0 || volume_db.empty()) {
     return;
   }
-  on_volume_changed(zone_id, volume_db);
+  on_volume_changed(zone_id, volume_db, correlation_id);
 }
 
 void Orchestrator::handle_zone_config_event(const std::string& event,
@@ -136,37 +138,44 @@ void Orchestrator::handle_system_event(const std::string& event,
   }
 }
 
-void Orchestrator::on_active_begin(int zone_id) {
-  active_airplay_zones_.insert(zone_id);
-  client_.pcm_route("prewarm_capture", zone_id);
-  publish_hifi_command("set_zone_power_source",
-                       zone_power_source_payload(zone_id, airplay_source()),
-                       "active-begin-z" + std::to_string(zone_id));
+std::string session_correlation(const std::string& correlation_id, const std::string& fallback) {
+  return correlation_id.empty() ? fallback : correlation_id;
 }
 
-void Orchestrator::on_play_begin(int zone_id) {
-  client_.pcm_route("route_start", zone_id);
+void Orchestrator::on_active_begin(int zone_id, const std::string& correlation_id) {
+  const std::string id =
+      session_correlation(correlation_id, "active-begin-z" + std::to_string(zone_id));
+  active_airplay_zones_.insert(zone_id);
+  client_.pcm_route("prewarm_capture", zone_id, id);
+  publish_hifi_command("set_zone_power_source",
+                       zone_power_source_payload(zone_id, airplay_source()), id);
+}
+
+void Orchestrator::on_play_begin(int zone_id, const std::string& correlation_id) {
+  const std::string id =
+      session_correlation(correlation_id, "play-begin-z" + std::to_string(zone_id));
+  client_.pcm_route("route_start", zone_id, id);
   // Resetting NQPTP while another zone is already streaming glitches the DAC
   // feed. Only announce play-begin to NQPTP for the first active session.
   if (active_airplay_zones_.size() <= 1) {
     client_.nqptp_play_begin();
   }
   publish_hifi_command("set_zone_power_source",
-                       zone_power_source_payload(zone_id, airplay_source()),
-                       "play-begin-z" + std::to_string(zone_id));
+                       zone_power_source_payload(zone_id, airplay_source()), id);
 }
 
 void Orchestrator::on_play_end(int /*zone_id*/) {
   // Track boundaries must not tear down PCM routing.
 }
 
-void Orchestrator::on_active_end(int zone_id) {
+void Orchestrator::on_active_end(int zone_id, const std::string& incoming_correlation_id) {
   active_airplay_zones_.erase(zone_id);
-  const std::string correlation_id = "active-end-z" + std::to_string(zone_id);
+  const std::string correlation_id =
+      session_correlation(incoming_correlation_id, "active-end-z" + std::to_string(zone_id));
   // Power off immediately so zones turn off even when PCM router is slow or unavailable.
   publish_hifi_command("set_zone_power", zone_power_payload(zone_id, false), correlation_id);
 
-  const std::string response = client_.pcm_route("route_end", zone_id);
+  const std::string response = client_.pcm_route("route_end", zone_id, correlation_id);
   const int fallback_owner = client_.pcm_owner_from_response(response);
   if (fallback_owner > 0 && fallback_owner != zone_id) {
     client_.nqptp_play_begin();
@@ -176,10 +185,12 @@ void Orchestrator::on_active_end(int zone_id) {
   }
 }
 
-void Orchestrator::on_volume_changed(int zone_id, const std::string& volume_db) {
+void Orchestrator::on_volume_changed(int zone_id, const std::string& volume_db,
+                                     const std::string& correlation_id) {
   const int percent = volume_db_to_percent(volume_db);
-  publish_hifi_command("set_zone_volume", zone_volume_payload(zone_id, percent),
-                       "volume-z" + std::to_string(zone_id));
+  publish_hifi_command(
+      "set_zone_volume", zone_volume_payload(zone_id, percent),
+      session_correlation(correlation_id, "volume-z" + std::to_string(zone_id)));
 }
 
 void Orchestrator::resync_airplay_after_page_end() {
@@ -193,11 +204,11 @@ void Orchestrator::resync_airplay_after_page_end() {
   bool first = true;
   for (const int zone_id : zones) {
     if (first) {
-      on_play_begin(zone_id);
+      on_play_begin(zone_id, "page-resync-z" + std::to_string(zone_id));
       first = false;
       continue;
     }
-    client_.pcm_route("route_join", zone_id);
+    client_.pcm_route("route_join", zone_id, "page-resync-z" + std::to_string(zone_id));
     publish_hifi_command("set_zone_power_source",
                          zone_power_source_payload(zone_id, airplay_source()),
                          "page-resync-z" + std::to_string(zone_id));

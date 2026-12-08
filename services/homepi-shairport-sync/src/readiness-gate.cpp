@@ -49,9 +49,6 @@ ReadinessResult ReadinessGate::evaluate(const DbRepository& db) const {
   if (!unit_active("homepi-pcm-router.service")) {
     result.failures.push_back("homepi-pcm-router not active");
   }
-  if (!unit_active("mosquitto.service")) {
-    result.failures.push_back("mosquitto not active");
-  }
   if (!unit_active("homepi-hifi-serial.service")) {
     result.failures.push_back("homepi-hifi-serial not active");
   }

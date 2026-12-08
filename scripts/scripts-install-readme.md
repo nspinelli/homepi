@@ -46,10 +46,9 @@ bash scripts/verify-operational.sh
 | Layer | Units / artifacts |
 |-------|-------------------|
 | SSH hardening | `homepi-ensure-ssh` |
-| Platform | `homepi-broker`, `homepi-health`, `homepi-audio`, `homepi-sensors` |
+| Platform | `homepi-broker`, `homepi-health`, `homepi-audio` |
 | Native services | `homepi-usb-devices`, `homepi-nqptp`, `homepi-pcm-router`, `homepi-metadata`, `homepi-hifi-serial`, `homepi-shairport-supervisor`, `homepi-audio-orchestrator`, `homepi-audio-paging` |
 | Web | `nginx`, `homepi-backend` |
-| Messaging | `mosquitto` |
 | mDNS | `avahi-daemon`, `avahi-homepi-alias` |
 
 ### Standalone install

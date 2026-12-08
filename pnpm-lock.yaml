@@ -410,56 +410,6 @@ importers:
         specifier: ^3.1.4
         version: 3.2.4(@types/node@22.19.19)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)
 
-  services/homekit/homepi-homekit:
-    dependencies:
-      '@homepi/core-logging':
-        specifier: workspace:*
-        version: link:../../../core/logging/ts
-      '@homepi/core-messaging':
-        specifier: workspace:*
-        version: link:../../../core/messaging/ts
-      hap-nodejs:
-        specifier: ^1.2.0
-        version: 1.2.0
-    devDependencies:
-      '@types/node':
-        specifier: ^22.15.21
-        version: 22.19.19
-      typescript:
-        specifier: ^5.8.3
-        version: 5.9.3
-      vitest:
-        specifier: ^3.1.4
-        version: 3.2.4(@types/node@22.19.19)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)
-
-  services/sensors/homepi-sensors:
-    dependencies:
-      '@homepi/core-logging':
-        specifier: workspace:*
-        version: link:../../../core/logging/ts
-      '@homepi/core-messaging':
-        specifier: workspace:*
-        version: link:../../../core/messaging/ts
-      better-sqlite3:
-        specifier: ^11.10.0
-        version: 11.10.0
-      i2c-bus:
-        specifier: ^5.2.3
-        version: 5.2.3
-    devDependencies:
-      '@types/better-sqlite3':
-        specifier: ^7.6.13
-        version: 7.6.13
-      '@types/node':
-        specifier: ^22.15.21
-        version: 22.19.19
-      typescript:
-        specifier: ^5.8.3
-        version: 5.9.3
-      vitest:
-        specifier: ^3.1.4
-        version: 3.2.4(@types/node@22.19.19)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)
-
   tooling/schema-validation:
     dependencies:
       ajv:

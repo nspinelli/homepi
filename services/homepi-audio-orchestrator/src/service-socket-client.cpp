@@ -57,7 +57,20 @@ void set_socket_timeouts(int fd, int seconds) {
 
 ServiceSocketClient::ServiceSocketClient(SocketPaths paths) : paths_(std::move(paths)) {}
 
-std::string ServiceSocketClient::pcm_route(const std::string& method, int zone_id) const {
+std::string json_escape_token(const std::string& value) {
+  std::string out;
+  out.reserve(value.size());
+  for (const char ch : value) {
+    if (ch == '\\' || ch == '"') {
+      out.push_back('\\');
+    }
+    out.push_back(ch);
+  }
+  return out;
+}
+
+std::string ServiceSocketClient::pcm_route(const std::string& method, int zone_id,
+                                           const std::string& correlation_id) const {
   const int fd = homepi::transport::connect_unix_stream_socket(paths_.pcm_router);
   if (fd < 0) {
     return {};
@@ -65,7 +78,8 @@ std::string ServiceSocketClient::pcm_route(const std::string& method, int zone_i
   set_socket_timeouts(fd, 3);
 
   std::ostringstream request;
-  request << "{\"method\":\"" << method << "\",\"zoneId\":" << zone_id << "}\n";
+  request << "{\"method\":\"" << method << "\",\"zoneId\":" << zone_id << ",\"correlationId\":\""
+          << json_escape_token(correlation_id) << "\"}\n";
   if (!write_all(fd, request.str())) {
     close(fd);
     return {};
@@ -108,16 +122,19 @@ void ServiceSocketClient::send_hifi_command_async(const std::string& command) co
 }
 
 void ServiceSocketClient::execute_hifi_command_async(const std::string& event,
-                                                     const std::string& payload_json) const {
-  std::thread([this, event, payload_json]() {
+                                                     const std::string& payload_json,
+                                                     const std::string& correlation_id) const {
+  std::thread([this, event, payload_json, correlation_id]() {
     const int fd = homepi::transport::connect_unix_stream_socket(paths_.hifi_serial);
     if (fd < 0) {
       return;
     }
     set_socket_timeouts(fd, 3);
 
+    const std::string id = correlation_id.empty() ? "audio-orchestrator" : correlation_id;
     std::ostringstream request;
-    request << "{\"method\":\"executeHifiCommand\",\"correlationId\":\"audio-orchestrator\","
+    request << "{\"method\":\"executeHifiCommand\",\"correlationId\":\"" << json_escape_token(id)
+            << "\","
             << "\"event\":\"" << event << "\"";
     if (!payload_json.empty()) {
       request << ',' << payload_json;

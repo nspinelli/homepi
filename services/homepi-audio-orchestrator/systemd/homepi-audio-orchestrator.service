@@ -2,8 +2,7 @@
 Description=HomePi Audio Orchestrator
 After=network-online.target homepi-broker.service homepi-pcm-router.service homepi-hifi-serial.service
 Wants=network-online.target homepi-broker.service
-StartLimitIntervalSec=300
-StartLimitBurst=3
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -12,7 +11,7 @@ Group=homepi
 WorkingDirectory=/opt/homepi/services/audio-orchestrator
 EnvironmentFile=-/opt/homepi/services/audio-orchestrator/env/.env
 ExecStart=/opt/homepi/services/audio-orchestrator/bin/homepi-audio-orchestrator /opt/homepi/services/audio-orchestrator/config/service-config.json
-Restart=on-failure
+Restart=always
 RestartSec=5
 StartLimitAction=none
 NoNewPrivileges=true

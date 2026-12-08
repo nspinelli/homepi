@@ -37,8 +37,8 @@ check_http() {
 }
 
 echo "=== HomePi operational status ==="
-for svc in nginx homepi-backend homepi-broker homepi-health homepi-audio homepi-sensors \
-  homepi-ensure-ssh avahi-daemon avahi-homepi-alias mosquitto \
+for svc in nginx homepi-backend homepi-broker homepi-health homepi-audio \
+  homepi-ensure-ssh avahi-daemon avahi-homepi-alias \
   homepi-usb-devices homepi-nqptp homepi-pcm-router homepi-metadata \
   homepi-hifi-serial homepi-shairport-supervisor homepi-audio-paging; do
   status_line "${svc}"
@@ -50,7 +50,6 @@ for sock in \
   /run/homepi/health/health.sock \
   /run/homepi/broker/broker.sock \
   /run/homepi/audio/audio.sock \
-  /run/homepi/sensors/sensors.sock \
   /run/homepi/audio/hifi-serial.sock \
   /run/homepi/audio/pcm-router.sock \
   /run/homepi/audio/metadata.sock \
@@ -153,24 +152,6 @@ if [[ -r /proc/asound/cards ]]; then
   fi
 else
   warn_line "/proc/asound/cards not readable"
-fi
-
-echo ""
-echo "=== Mosquitto loopback ==="
-if command -v mosquitto_pub >/dev/null 2>&1 && command -v mosquitto_sub >/dev/null 2>&1; then
-  test_topic="homepi/install-verify/$$"
-  ( sleep 0.3; mosquitto_pub -h 127.0.0.1 -t "${test_topic}" -m ok ) &
-  pub_pid=$!
-  if timeout 3 mosquitto_sub -h 127.0.0.1 -t "${test_topic}" -C 1 -W 2 >/dev/null; then
-    wait "${pub_pid}" 2>/dev/null || true
-    echo "  OK  mosquitto pub/sub loopback"
-  else
-    kill "${pub_pid}" 2>/dev/null || true
-    echo "  FAIL mosquitto pub/sub loopback test"
-    FAIL=1
-  fi
-else
-  warn_line "mosquitto clients not installed"
 fi
 
 echo ""

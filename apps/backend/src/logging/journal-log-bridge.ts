@@ -21,6 +21,9 @@ const JOURNAL_UNITS = [
   "homepi-shairport-supervisor.service",
   "homepi-shairport@.service",
   "homepi-metadata.service",
+  "homepi-audio-orchestrator.service",
+  "homepi-audio-paging.service",
+  "homepi-audio.service",
 ] as const;
 
 const LOG_LEVELS: LogLevel[] = ["DEBUG", "INFO", "WARN", "ERROR"];

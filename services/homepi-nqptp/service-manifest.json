@@ -20,7 +20,7 @@
       "network-online.target"
     ],
     "requires": [],
-    "restart": "on-failure",
+    "restart": "always",
     "restartSec": 5,
     "wantedBy": "multi-user.target"
   },

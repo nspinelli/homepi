@@ -44,7 +44,6 @@ for sock in \
   /run/homepi/broker/broker.sock \
   /run/homepi/health/health.sock \
   /run/homepi/audio/audio.sock \
-  /run/homepi/sensors/sensors.sock \
   /run/homepi/audio/hifi-serial.sock \
   /run/homepi/usb/usb.sock; do
   if [[ -S "${sock}" ]]; then
@@ -106,7 +105,7 @@ if len(modules) < 1:
     print("  FAIL no modules in core status"); fail = True
 else:
     ids = {m.get("module") for m in modules}
-    for expected in ("audio", "contact-sensors"):
+    for expected in ("audio",):
         if expected in ids:
             print(f"  OK  module present: {expected}")
         else:

@@ -38,8 +38,8 @@ describe("activity-log-filter", () => {
   it("includes domain events", () => {
     expect(
       isUiVisibleEvent({
-        event: "contact_changed",
-        topic: "homepi.sensors.contact.changed",
+        event: "zone_power_changed",
+        topic: "homepi.audio.zone.changed",
         payload: {},
       })
     ).toBe(true);

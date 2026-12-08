@@ -2,7 +2,7 @@
  * Client-facing module facade entry from the service registry.
  */
 export interface ModuleRegistryEntry {
-  /** Module key, e.g. `audio` or `contact-sensors`. */
+  /** Module key, e.g. `audio`. */
   id: string;
   /** User-facing label. */
   displayName: string;

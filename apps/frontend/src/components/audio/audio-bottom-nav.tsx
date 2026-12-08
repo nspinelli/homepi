@@ -7,10 +7,19 @@ import { Button } from "@/components/ui/button.js";
 import { cn } from "@/lib/utils.js";
 
 /**
+ * Props for the shared audio bottom navigation.
+ */
+export interface AudioBottomNavProps {
+  /** Use route links when this bar is rendered outside the audio tab group. */
+  asLinks?: boolean;
+}
+
+/**
  * Fixed bottom navigation with back affordance and audio section tabs.
  * Portaled to document.body so it stays pinned to the viewport while content scrolls.
+ * @param props - Link mode for pages outside the audio tabs.
  */
-export function AudioBottomNav(): React.JSX.Element {
+export function AudioBottomNav({ asLinks = false }: AudioBottomNavProps): React.JSX.Element {
   const navigate = useNavigate();
 
   return createPortal(
@@ -34,7 +43,7 @@ export function AudioBottomNav(): React.JSX.Element {
           <ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden />
           <span>Back</span>
         </Button>
-        <AudioSectionTabsList />
+        <AudioSectionTabsList asLinks={asLinks} />
       </div>
     </div>,
     document.body

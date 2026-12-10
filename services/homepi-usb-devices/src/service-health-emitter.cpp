@@ -11,7 +11,8 @@ std::string dashboard_status(const ServiceHealth& health) {
   if (health.lifecycle == "stopped" || health.lifecycle == "failed") {
     return "offline";
   }
-  if (health.assignments_degraded) {
+  if (health.assignments_degraded || !health.user_message.empty() ||
+      (health.primary_audio_assigned && !health.primary_audio_present)) {
     return "degraded";
   }
   return "healthy";
@@ -24,7 +25,9 @@ void emit_service_health(UnixApiServer& server, const ServiceHealth& health,
   extra << "\"reachable\":true,"
         << "\"assignmentsDegraded\":" << (health.assignments_degraded ? "true" : "false")
         << ",\"connectedDeviceCount\":" << health.connected_device_count
-        << ",\"udevMonitorActive\":" << (health.udev_monitor_active ? "true" : "false");
+        << ",\"udevMonitorActive\":" << (health.udev_monitor_active ? "true" : "false")
+        << ",\"primaryAudioPresent\":" << (health.primary_audio_present ? "true" : "false")
+        << ",\"userMessage\":\"" << json_escape(health.user_message) << "\"";
 
   homepi::events::EventEmitter emitter("homepi-usb-devices",
                                        [&](const std::string& line) { server.broadcast(line); });

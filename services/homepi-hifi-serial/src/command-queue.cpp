@@ -22,6 +22,11 @@ int CommandQueue::pending_count() const {
   return static_cast<int>(queue_.size());
 }
 
+void CommandQueue::set_write_failure_callback(std::function<void()> callback) {
+  std::lock_guard lock(mutex_);
+  write_failure_ = std::move(callback);
+}
+
 void CommandQueue::stop() {
   {
     std::lock_guard lock(mutex_);
@@ -48,7 +53,16 @@ void CommandQueue::worker_loop() {
       command = std::move(queue_.front());
       queue_.pop();
     }
-    port_.write_bytes(command);
+    if (!port_.write_bytes(command)) {
+      std::function<void()> failure;
+      {
+        std::lock_guard lock(mutex_);
+        failure = write_failure_;
+      }
+      if (failure) {
+        failure();
+      }
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(interval_ms_));
   }
 }

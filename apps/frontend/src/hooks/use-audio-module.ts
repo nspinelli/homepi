@@ -683,6 +683,15 @@ function patchPcmFromEvent(
   let dacState = normalizedPcm.dacState;
   pcm = normalizedPcm;
 
+  if (event === "playback_stalled") {
+    const zoneId = typeof payload.zoneId === "number" ? payload.zoneId : pcm.ownerZoneId;
+    return {
+      ...pcm,
+      playbackStalled: true,
+      playbackStallZone: zoneId,
+    };
+  }
+
   if (
     event === "routing_changed" ||
     event === "pcm_router_snapshot" ||
@@ -709,6 +718,12 @@ function patchPcmFromEvent(
     if (typeof payload.dacState === "string") {
       dacState = payload.dacState;
     }
+    const playbackStalled =
+      typeof payload.playbackStalled === "boolean" ? payload.playbackStalled : pcm.playbackStalled;
+    const playbackStallZone =
+      typeof payload.playbackStallZone === "number"
+        ? payload.playbackStallZone
+        : pcm.playbackStallZone;
     const profileMode =
       typeof payload.profileMode === "string" ? payload.profileMode : pcm.profileMode;
     const profileStatus =
@@ -760,6 +775,8 @@ function patchPcmFromEvent(
       profileRevision,
       profileSource,
       audioBridgeState,
+      playbackStalled,
+      playbackStallZone,
       metadata: keepNowPlaying ? pcm.metadata : {},
       playback: keepNowPlaying
         ? pcm.playback
@@ -1048,6 +1065,16 @@ function useAudioModuleState(): {
 
       if (envelope.source === "homepi-hifi-serial") {
         snapshot.hifiConnected = true;
+        if (envelope.topic === "system.service") {
+          const payload = envelope.payload as Record<string, unknown>;
+          if (typeof payload.serialLink === "string") {
+            snapshot.hifiSerialLink = payload.serialLink;
+            snapshot.hifiConnected = payload.serialLink === "live";
+          }
+          if (typeof payload.userMessage === "string") {
+            snapshot.hifiUserMessage = payload.userMessage;
+          }
+        }
         if (envelope.event === "audio_state_snapshot") {
           const payload = envelope.payload as {
             controller?: HifiController;
@@ -1099,6 +1126,16 @@ function useAudioModuleState(): {
             envelope.event,
             envelope.payload as Record<string, unknown>
           );
+        }
+      }
+
+      if (envelope.source === "homepi-usb-devices" && envelope.topic === "system.service") {
+        const payload = envelope.payload as Record<string, unknown>;
+        if (typeof payload.userMessage === "string") {
+          snapshot.speakerUserMessage = payload.userMessage;
+        }
+        if (payload.primaryAudioPresent === true) {
+          snapshot.speakerUserMessage = "";
         }
       }
 
@@ -1273,6 +1310,7 @@ function useAudioModuleState(): {
           envelope.source === "homepi-hifi-serial" ||
           envelope.source === "homepi-pcm-router" ||
           envelope.source === "homepi-metadata" ||
+          envelope.source === "homepi-usb-devices" ||
           envelope.source === "homepi-backend"
         ) {
           applyEnvelope(envelope);

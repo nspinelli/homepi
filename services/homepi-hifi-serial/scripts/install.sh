@@ -22,7 +22,7 @@ require_root() {
 }
 
 ensure_build_deps() {
-  ensure_build_deps_skip_if_prereqs cmake g++ pkg-config libsqlite3-dev
+  ensure_build_deps_skip_if_prereqs cmake g++ pkg-config libsqlite3-dev libudev-dev
 }
 
 build_binary() {

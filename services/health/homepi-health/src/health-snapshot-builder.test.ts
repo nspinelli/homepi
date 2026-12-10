@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildHealthEvidenceMessage,
   buildModuleCapabilities,
+  readDomainHealth,
   resolveServiceRollupStatus,
   type ServiceHealthEntry,
 } from "./health-snapshot-builder.js";
@@ -43,6 +44,40 @@ const testRegistry: ServiceRegistry = {
     },
   ],
 };
+
+describe("readDomainHealth", () => {
+  it("reads a nested degraded sentence", () => {
+    const health = readDomainHealth({
+      data: {
+        status: "degraded",
+        degraded: true,
+        userMessage: "The amplifier link dropped.",
+      },
+    });
+
+    expect(health.degraded).toBe(true);
+    expect(health.userMessage).toBe("The amplifier link dropped.");
+  });
+
+  it("treats a missing speaker assignment as degraded", () => {
+    const health = readDomainHealth({
+      data: { assignmentsDegraded: true, userMessage: "The speaker USB cable is unplugged." },
+    });
+
+    expect(health.degraded).toBe(true);
+    expect(health.userMessage).toBe("The speaker USB cable is unplugged.");
+  });
+
+  it("ignores an object status string", () => {
+    const health = readDomainHealth({
+      status: { lifecycle: "running" },
+      data: { status: "healthy", userMessage: "" },
+    });
+
+    expect(health.degraded).toBe(false);
+    expect(health.userMessage).toBeUndefined();
+  });
+});
 
 describe("buildHealthEvidenceMessage", () => {
   it("returns the existing user message when present", () => {

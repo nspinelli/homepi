@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
 
   events_client.start(
       {"modules.shairport.session", "modules.shairport.volume", "modules.zone.config",
-       "modules.audio.system"},
+       "modules.audio.system", "modules.hifi.link", "modules.pcm"},
       {"modules.hifi.command", "modules.audio.state"},
       [&orchestrator](const std::string& line) { orchestrator.handle_event_line(line); });
 

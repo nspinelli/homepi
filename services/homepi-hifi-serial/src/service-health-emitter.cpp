@@ -23,10 +23,13 @@ std::string iso_timestamp() {
 }  // namespace
 
 std::string dashboard_status(const ServiceHealth& health) {
-  if (!health.connected) {
+  if (health.serial_link == "stale" || health.degraded) {
+    return "degraded";
+  }
+  if (!health.connected || health.serial_link == "down") {
     return "offline";
   }
-  if (health.degraded || health.sync_in_progress) {
+  if (health.sync_in_progress) {
     return "degraded";
   }
   return "healthy";
@@ -42,7 +45,9 @@ void emit_service_health(UnixApiServer& server, const ServiceHealth& health,
           << "\"degraded\":" << (health.degraded ? "true" : "false") << ","
           << "\"syncInProgress\":" << (health.sync_in_progress ? "true" : "false") << ","
           << "\"serialAssigned\":" << (health.serial_assigned ? "true" : "false") << ","
-          << "\"queueDepth\":" << health.queue_depth
+          << "\"queueDepth\":" << health.queue_depth << ","
+          << "\"serialLink\":\"" << json_escape(health.serial_link) << "\","
+          << "\"userMessage\":\"" << json_escape(health.user_message) << "\""
           << "}";
 
   static unsigned long event_counter = 0;

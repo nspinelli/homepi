@@ -37,6 +37,16 @@ class SerialPort {
   bool is_open() const;
 
   /**
+   * @return Device path passed to open, or empty when closed.
+   */
+  const std::string& opened_path() const { return path_; }
+
+  /**
+   * @return False when the open file descriptor points at a removed device.
+   */
+  bool endpoint_live() const;
+
+  /**
    * Writes raw bytes to the port.
    * @param data Bytes to write.
    * @return True on success.
@@ -53,6 +63,7 @@ class SerialPort {
   void reader_loop();
 
   int fd_ = -1;
+  std::string path_;
   LineCallback line_callback_;
   std::thread reader_thread_;
   std::atomic<bool> reader_running_{false};

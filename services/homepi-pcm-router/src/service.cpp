@@ -449,6 +449,15 @@ int Service::run() {
         }
         emit_snapshot("capture_lifecycle");
       }
+      const int stalled_zone = impl_->bridge.take_stall_notice();
+      if (stalled_zone >= 1 && stalled_zone <= config_.zone_count) {
+        std::ostringstream payload;
+        payload << "{\"zoneId\":" << stalled_zone << "}";
+        events.emit("modules.pcm", "playback_stalled", "playback-stall", payload.str());
+        logger.log(homepi::logging::LogLevel::WARN, "pcm.router", "playback_stalled",
+                   "playback-stall", "AirPlay is connected but no audio samples are arriving",
+                   payload.str());
+      }
     }
 
     const int sleep_ms =

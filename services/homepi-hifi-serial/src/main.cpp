@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <limits.h>
 #include <unistd.h>
 
 #include "homepi/log.hpp"
@@ -25,6 +26,8 @@
 #include "homepi/hifi-serial/json-utils.hpp"
 #include "homepi/hifi-serial/protocol-encoder.hpp"
 #include "homepi/hifi-serial/protocol-parser.hpp"
+#include "homepi/hifi-serial/serial-link-gate.hpp"
+#include "homepi/hifi-serial/serial-link-monitor.hpp"
 #include "homepi/hifi-serial/serial-path-resolver.hpp"
 #include "homepi/hifi-serial/serial-port.hpp"
 #include "homepi/hifi-serial/state-repository.hpp"
@@ -33,6 +36,28 @@
 #include "homepi/hifi-serial/unix-api-server.hpp"
 
 namespace {
+
+/**
+ * Resolves /dev/vHifi to the current tty node.
+ * @param virtual_port Symlink path.
+ * @return Absolute device node, or the input path when it is not a symlink.
+ */
+std::string resolve_serial_node(const std::string& virtual_port) {
+  char buf[PATH_MAX];
+  const ssize_t n = ::readlink(virtual_port.c_str(), buf, sizeof(buf) - 1);
+  if (n < 0) {
+    return virtual_port;
+  }
+  buf[n] = '\0';
+  if (buf[0] == '/') {
+    return buf;
+  }
+  const auto slash = virtual_port.rfind('/');
+  if (slash == std::string::npos) {
+    return buf;
+  }
+  return virtual_port.substr(0, slash + 1) + buf;
+}
 
 std::atomic<bool> g_running{true};
 int g_instance_lock_fd = -1;
@@ -227,7 +252,14 @@ int main(int argc, char* argv[]) {
                        ? "null"
                        : "\"" + homepi::hifi_serial::json_escape(health.last_full_sync_at) +
                              "\"")
-               << ",\"queueDepth\":" << health.queue_depth << "}";
+               << ",\"queueDepth\":" << health.queue_depth
+               << ",\"status\":\"" << homepi::hifi_serial::json_escape(
+                      homepi::hifi_serial::dashboard_status(health))
+               << "\""
+               << ",\"serialLink\":\"" << homepi::hifi_serial::json_escape(health.serial_link)
+               << "\""
+               << ",\"userMessage\":\"" << homepi::hifi_serial::json_escape(health.user_message)
+               << "\"}";
           return ok(data.str());
         }
 
@@ -459,6 +491,8 @@ int main(int argc, char* argv[]) {
       g_health.connected = true;
       g_health.serial_assigned = true;
       g_health.serial_path = serial_path;
+      g_health.serial_link = "live";
+      g_health.user_message.clear();
       g_health.lifecycle = "running";
     }
     repository.set_serial_metadata(serial_resolution.device_id, serial_path);
@@ -469,6 +503,9 @@ int main(int argc, char* argv[]) {
     {
       std::lock_guard lock(g_health_mutex);
       g_health.degraded = true;
+      g_health.serial_link = "down";
+      g_health.user_message =
+          "The amplifier serial port is not open. Zone power commands cannot reach the amp.";
       g_health.lifecycle = "running";
     }
     logger.log(homepi::logging::LogLevel::WARN, "hifi.serial", "serial_unavailable",
@@ -491,8 +528,10 @@ int main(int argc, char* argv[]) {
         std::lock_guard lock(g_health_mutex);
         g_health.sync_in_progress = false;
         g_health.last_full_sync_at = "now";
-        g_health.degraded = false;
-        g_health.connected = true;
+        if (g_health.serial_link == "live") {
+          g_health.degraded = false;
+          g_health.connected = true;
+        }
       }
       emit_health_event("sync_completed", "startup");
       emit_health_event("controller_connected", "startup");
@@ -502,9 +541,115 @@ int main(int argc, char* argv[]) {
     }).detach();
   }
 
+  homepi::hifi_serial::SerialLinkGate link_gate;
+  if (serial_opened) {
+    link_gate.consume_available(resolve_serial_node(config.virtual_port));
+  }
+
+  std::mutex link_mu;
+  enum class LinkRequest { None, Lost, Available, Stale };
+  LinkRequest link_request = LinkRequest::None;
+
+  auto request_link = [&](LinkRequest request, const std::string& /*node*/) {
+    std::lock_guard lock(link_mu);
+    if (request == LinkRequest::Available || link_request != LinkRequest::Available) {
+      link_request = request;
+    }
+  };
+
+  std::atomic<bool> link_fault_latched{false};
+  queue.set_write_failure_callback([&]() {
+    if (port.endpoint_live()) {
+      return;
+    }
+    if (link_fault_latched.exchange(true)) {
+      return;
+    }
+    request_link(LinkRequest::Stale, {});
+  });
+
+  auto mark_link = [&](const std::string& link, const std::string& message, bool degraded) {
+    std::lock_guard lock(g_health_mutex);
+    g_health.serial_link = link;
+    g_health.user_message = message;
+    g_health.degraded = degraded;
+    g_health.connected = link == "live";
+  };
+
+  auto publish_link_recovered = [&]() {
+    command_subscriber.publish(
+        "{\"version\":1,\"source\":\"homepi-hifi-serial\",\"topic\":\"modules.hifi.link\","
+        "\"event\":\"amplifier_link_recovered\",\"correlationId\":\"serial-link\",\"payload\":{}}");
+  };
+
+  auto reopen_link = [&]() {
+    const std::string node = resolve_serial_node(config.virtual_port);
+    if (!link_gate.consume_available(node)) {
+      return;
+    }
+    if (!port.open(config.virtual_port, config.baud_rate)) {
+      mark_link("down",
+                "The amplifier serial adapter could not be opened. Unplug it and plug it in once.",
+                true);
+      logger.log(homepi::logging::LogLevel::ERROR, "hifi.serial", "serial_reopen_failed",
+                 "serial-link", "Amplifier serial reopen failed",
+                 "{\"path\":\"" + node + "\"}");
+      emit_health_event("service_degraded", "serial-link");
+      return;
+    }
+    mark_link("live", "", false);
+    link_fault_latched.store(false);
+    logger.log(log_level, "hifi.serial", "serial_reconnected", "serial-link",
+               "Amplifier serial link restored", "{\"path\":\"" + node + "\"}");
+    homepi::hifi_serial::SyncEngine::run_full_sync(queue);
+    publish_link_recovered();
+    emit_health_event("hardware_connected", "serial-link");
+  };
+
+  homepi::hifi_serial::SerialLinkMonitor link_monitor;
+  link_monitor.start([&](const std::string& action, const std::string& devnode) {
+    const std::string ours = resolve_serial_node(config.virtual_port);
+    const bool matches = !devnode.empty() && (devnode == ours || devnode == port.opened_path());
+    if (!matches) {
+      return;
+    }
+    if (action == "remove") {
+      link_fault_latched.store(false);
+      request_link(LinkRequest::Lost, devnode);
+      return;
+    }
+    if (action == "add") {
+      request_link(LinkRequest::Available, devnode);
+    }
+  });
+
   while (g_running.load()) {
     poll(nullptr, 0, 200);
+    LinkRequest request = LinkRequest::None;
+    {
+      std::lock_guard lock(link_mu);
+      request = link_request;
+      link_request = LinkRequest::None;
+    }
+    if (request == LinkRequest::Lost || request == LinkRequest::Stale) {
+      link_gate.on_removed();
+      port.close();
+      mark_link("stale",
+                "The amplifier link dropped. HomePi reconnects when the serial adapter returns. "
+                "Zone commands are not reaching the amp.",
+                true);
+      logger.log(homepi::logging::LogLevel::WARN, "hifi.serial", "serial_link_lost", "serial-link",
+                 "Amplifier serial device is gone");
+      emit_health_event("service_degraded", "serial-link");
+      if (request == LinkRequest::Stale) {
+        reopen_link();
+      }
+    } else if (request == LinkRequest::Available) {
+      reopen_link();
+    }
   }
+
+  link_monitor.stop();
 
   logger.log(log_level, "core.runtime", "lifecycle_stopping", "shutdown",
              "homepi-hifi-serial stopping");

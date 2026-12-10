@@ -31,6 +31,10 @@ struct ServiceHealth {
   bool degraded = false;
   std::string last_full_sync_at;
   int queue_depth = 0;
+  /** live, stale, or down. */
+  std::string serial_link = "down";
+  /** Plain sentence for the audio page. Empty when the link is live. */
+  std::string user_message;
 };
 
 /** Controller row. */

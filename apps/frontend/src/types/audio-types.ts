@@ -121,6 +121,10 @@ export interface PcmState {
   profileRevision?: number;
   profileSource?: string;
   audioBridgeState?: string;
+  /** True after the owner zone has produced no samples for the stall window. */
+  playbackStalled?: boolean;
+  /** Zone whose samples stopped. */
+  playbackStallZone?: number;
   metadata: PcmMetadata;
   playback: PcmPlayback;
   /** True when pcm-router has cached cover art for the owner zone. */
@@ -202,6 +206,12 @@ export interface AudioSnapshot {
   pcm: PcmState;
   services: AudioServiceStatus;
   hifiConnected: boolean;
+  /** live, stale, or down when the serial service reported it. */
+  hifiSerialLink?: string;
+  /** Amplifier-link sentence. Empty when the link is live. */
+  hifiUserMessage?: string;
+  /** Speaker-cable sentence from the USB service. Empty when the speaker is present. */
+  speakerUserMessage?: string;
 }
 
 /**

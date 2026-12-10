@@ -90,6 +90,9 @@ export class AudioBrokerSnapshotStore {
             ? partial.pendingOwnerZoneId
             : base.pendingOwnerZoneId,
         dacState: typeof partial.dacState === "string" ? partial.dacState : base.dacState,
+        playbackStalled: partial.playbackStalled === true,
+        playbackStallZone:
+          typeof partial.playbackStallZone === "number" ? partial.playbackStallZone : 0,
       };
       return;
     }

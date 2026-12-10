@@ -10,6 +10,7 @@ import { readAudioRealtimeSnapshot } from "./read-audio-realtime-snapshot.js";
 import { isBrokerAudioSnapshotEnabled } from "./audio-ui-bridge.js";
 import type { AudioBrokerSnapshotStore } from "./audio-broker-snapshot-store.js";
 import { resolveRuntimeSocketPaths } from "../runtime-socket-paths.js";
+import type { UsbDevicesClient } from "../usb-devices/usb-devices-client.js";
 
 /**
  * Aggregated audio module snapshot for initial page load.
@@ -40,6 +41,8 @@ export interface AudioSnapshot {
     profileRevision?: number;
     profileSource?: string;
     audioBridgeState?: string;
+    playbackStalled?: boolean;
+    playbackStallZone?: number;
     metadata: {
       title?: string;
       artist?: string;
@@ -67,6 +70,12 @@ export interface AudioSnapshot {
     metadata: string;
   };
   hifiConnected: boolean;
+  /** live, stale, or down when the serial service reported it. */
+  hifiSerialLink?: string;
+  /** Amplifier-link sentence. Empty when the link is live. */
+  hifiUserMessage?: string;
+  /** Speaker-cable sentence from the USB service. Empty when the speaker is present. */
+  speakerUserMessage?: string;
 }
 
 /**
@@ -84,13 +93,14 @@ export async function buildAudioSnapshot(
     shairportRemote: ShairportRemoteClient;
     healthClient: HealthClient;
     brokerSnapshotStore?: AudioBrokerSnapshotStore;
+    usbClient?: UsbDevicesClient;
   },
   correlationId: string
 ): Promise<AudioSnapshot> {
   const useBrokerCache =
     isBrokerAudioSnapshotEnabled() && deps.brokerSnapshotStore?.hasAnySnapshot() === true;
 
-  const [hifiSnapshot, shairportSettings, pcmSnapshot, metadataSnapshot, hifiHealth, healthSnapshot] =
+  const [hifiSnapshot, shairportSettings, pcmSnapshot, metadataSnapshot, hifiHealth, healthSnapshot, usbHealth] =
     await Promise.all([
     useBrokerCache && deps.brokerSnapshotStore?.getHifiSnapshot()
       ? Promise.resolve(deps.brokerSnapshotStore.getHifiSnapshot())
@@ -104,6 +114,7 @@ export async function buildAudioSnapshot(
     deps.metadataClient.getSnapshot(correlationId).catch(() => null),
     deps.hifiClient.getHealth(correlationId).catch(() => null),
     deps.healthClient.getSnapshot(correlationId).catch(() => null),
+    deps.usbClient?.getHealth(correlationId).catch(() => null) ?? Promise.resolve(null),
   ]);
 
   const controller =
@@ -190,6 +201,8 @@ export async function buildAudioSnapshot(
       profileRevision: pcmSnapshot?.profileRevision,
       profileSource: pcmSnapshot?.profileSource,
       audioBridgeState: pcmSnapshot?.audioBridgeState,
+      playbackStalled: pcmSnapshot?.playbackStalled === true,
+      playbackStallZone: pcmSnapshot?.playbackStallZone ?? 0,
       metadata: showNowPlaying
         ? {
             title: metadataSnapshot?.title,
@@ -220,5 +233,8 @@ export async function buildAudioSnapshot(
     },
     services: deriveAudioServiceStatus(healthSnapshot),
     hifiConnected: hifiHealth?.connected === true,
+    hifiSerialLink: hifiHealth?.serialLink,
+    hifiUserMessage: hifiHealth?.userMessage,
+    speakerUserMessage: usbHealth?.userMessage,
   };
 }

@@ -9,6 +9,10 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <spawn.h>
+#include <sys/wait.h>
+
+extern char** environ;
 
 namespace homepi::audio_orchestrator {
 
@@ -88,6 +92,14 @@ void Orchestrator::handle_event_line(const std::string& line) {
   }
   if (topic == "modules.audio.system") {
     handle_system_event(event, payload);
+    return;
+  }
+  if (topic == "modules.hifi.link" && event == "amplifier_link_recovered") {
+    resync_active_zones("link-recovered");
+    return;
+  }
+  if (topic == "modules.pcm" && event == "playback_stalled") {
+    restart_stalled_shairport(parse_int_field(payload, "zoneId"));
   }
 }
 
@@ -193,7 +205,9 @@ void Orchestrator::on_volume_changed(int zone_id, const std::string& volume_db,
       session_correlation(correlation_id, "volume-z" + std::to_string(zone_id)));
 }
 
-void Orchestrator::resync_airplay_after_page_end() {
+void Orchestrator::resync_airplay_after_page_end() { resync_active_zones("page-resync"); }
+
+void Orchestrator::resync_active_zones(const std::string& correlation_prefix) {
   if (active_airplay_zones_.empty()) {
     return;
   }
@@ -203,16 +217,37 @@ void Orchestrator::resync_airplay_after_page_end() {
 
   bool first = true;
   for (const int zone_id : zones) {
+    const std::string correlation = correlation_prefix + "-z" + std::to_string(zone_id);
     if (first) {
-      on_play_begin(zone_id, "page-resync-z" + std::to_string(zone_id));
+      on_play_begin(zone_id, correlation);
       first = false;
       continue;
     }
-    client_.pcm_route("route_join", zone_id, "page-resync-z" + std::to_string(zone_id));
+    client_.pcm_route("route_join", zone_id, correlation);
     publish_hifi_command("set_zone_power_source",
-                         zone_power_source_payload(zone_id, airplay_source()),
-                         "page-resync-z" + std::to_string(zone_id));
+                         zone_power_source_payload(zone_id, airplay_source()), correlation);
   }
+}
+
+void Orchestrator::restart_stalled_shairport(int zone_id) {
+  if (zone_id < 1 || zone_id > 16) {
+    return;
+  }
+  const std::string unit = "homepi-shairport@" + std::to_string(zone_id) + ".service";
+  std::thread([unit]() {
+    char* argv[] = {const_cast<char*>("sudo"),
+                    const_cast<char*>("-n"),
+                    const_cast<char*>("/bin/systemctl"),
+                    const_cast<char*>("restart"),
+                    const_cast<char*>(unit.c_str()),
+                    nullptr};
+    pid_t pid = 0;
+    if (posix_spawnp(&pid, "sudo", nullptr, nullptr, argv, environ) != 0) {
+      return;
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+  }).detach();
 }
 
 int Orchestrator::airplay_source() const { return airplay_source_; }

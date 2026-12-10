@@ -23,6 +23,12 @@ export interface HifiSerialHealth {
   lastFullSyncAt: string | null;
   /** Pending command queue depth. */
   queueDepth: number;
+  /** live, stale, or down. */
+  serialLink?: string;
+  /** Sentence for the audio page. Empty when the link is live. */
+  userMessage?: string;
+  /** healthy, degraded, or offline. */
+  status?: string;
 }
 
 /**

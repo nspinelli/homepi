@@ -43,6 +43,13 @@ class CommandQueue {
   /** Stops the worker thread. */
   void stop();
 
+  /**
+   * Invoked from the worker when a write fails.
+   * The callback must not call back into the queue.
+   * @param callback Failure handler.
+   */
+  void set_write_failure_callback(std::function<void()> callback);
+
  private:
   void worker_loop();
 
@@ -52,6 +59,7 @@ class CommandQueue {
   mutable std::mutex mutex_;
   std::condition_variable cv_;
   bool stop_ = false;
+  std::function<void()> write_failure_;
   std::thread worker_;
 };
 

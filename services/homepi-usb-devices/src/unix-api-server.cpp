@@ -17,6 +17,7 @@
 #include "homepi/usb-devices/audio-profile-service.hpp"
 #include "homepi/usb-devices/json-utils.hpp"
 #include "homepi/usb-devices/post-assignment-hook.hpp"
+#include "homepi/usb-devices/service-health-emitter.hpp"
 #include "homepi/storage/audio-profile-types.hpp"
 
 namespace fs = std::filesystem;
@@ -272,6 +273,9 @@ std::string UnixApiServer::handle_request(const std::string& line) const {
          << "\"udevMonitorActive\":" << (health.udev_monitor_active ? "true" : "false") << ","
          << "\"connectedDeviceCount\":" << health.connected_device_count << ","
          << "\"assignmentsDegraded\":" << (health.assignments_degraded ? "true" : "false")
+         << ",\"primaryAudioPresent\":" << (health.primary_audio_present ? "true" : "false")
+         << ",\"status\":\"" << json_escape(dashboard_status(health)) << "\""
+         << ",\"userMessage\":\"" << json_escape(health.user_message) << "\""
          << ",\"lastScanAt\":"
          << (health.last_scan_at.empty() ? "null"
                                          : "\"" + json_escape(health.last_scan_at) + "\"")

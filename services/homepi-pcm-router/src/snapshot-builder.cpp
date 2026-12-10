@@ -88,7 +88,9 @@ std::string SnapshotBuilder::build_payload(const RoutingState& routing, const Au
       << "\"audioBridgeState\":\"" << bridge_state_to_string(bridge.bridge_state()) << "\","
       << "\"stats\":{\"captureXruns\":" << stats.capture_xruns
       << ",\"playbackXruns\":" << stats.playback_xruns << ",\"framesCopied\":" << stats.frames_copied
-      << "}";
+      << "},\"playbackStalled\":"
+      << (bridge.playback_stall_zone() > 0 ? "true" : "false")
+      << ",\"playbackStallZone\":" << bridge.playback_stall_zone();
   if (config.dac_profile.has_value()) {
     out << ",\"dacProfile\":" << tuple_json(*config.dac_profile);
   }

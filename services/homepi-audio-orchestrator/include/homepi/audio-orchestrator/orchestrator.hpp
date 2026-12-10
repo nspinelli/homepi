@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -52,6 +53,8 @@ class Orchestrator {
   void on_volume_changed(int zone_id, const std::string& volume_db,
                          const std::string& correlation_id);
   void resync_airplay_after_page_end();
+  void resync_active_zones(const std::string& correlation_prefix);
+  void restart_stalled_shairport(int zone_id);
 
   int airplay_source() const;
   int volume_db_to_percent(const std::string& volume_db) const;

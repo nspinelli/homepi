@@ -9,6 +9,7 @@ import type { HifiSerialClient } from "../hifi-serial/hifi-serial-client.js";
 import type { MetadataClient } from "../metadata/metadata-client.js";
 import type { PcmRouterClient } from "../pcm-router/pcm-router-client.js";
 import type { HealthClient } from "../health/health-client.js";
+import type { UsbDevicesClient } from "../usb-devices/usb-devices-client.js";
 import { buildAudioSnapshot } from "./build-audio-snapshot.js";
 import {
   requiresShairportRestart,
@@ -42,6 +43,8 @@ export interface AudioRouteDeps {
   logger: Logger;
   /** Optional broker snapshot cache for REST hydration. */
   brokerSnapshotStore?: AudioBrokerSnapshotStore;
+  /** USB device service, used for the speaker-cable fault sentence. */
+  usbClient?: UsbDevicesClient;
 }
 
 /**
@@ -92,6 +95,7 @@ export class AudioRoutes {
             shairportRemote: this.deps.shairportRemote,
             healthClient: this.deps.healthClient,
             brokerSnapshotStore: this.deps.brokerSnapshotStore,
+            usbClient: this.deps.usbClient,
           },
           correlationId
         );

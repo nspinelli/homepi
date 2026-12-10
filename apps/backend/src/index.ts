@@ -87,6 +87,7 @@ const audioRoutes = new AudioRoutes({
   config: serviceConfig,
   logger,
   brokerSnapshotStore,
+  usbClient: usbDevicesClient,
 });
 
 const host = "127.0.0.1";

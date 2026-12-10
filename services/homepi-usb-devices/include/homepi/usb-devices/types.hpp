@@ -67,6 +67,12 @@ struct ServiceHealth {
   int connected_device_count = 0;
   bool assignments_degraded = false;
   std::string last_scan_at;
+  /** True when a primary speaker role is assigned. */
+  bool primary_audio_assigned = false;
+  /** True when that speaker is on the bus. */
+  bool primary_audio_present = false;
+  /** Plain sentence for the audio page. Empty when the speaker is present. */
+  std::string user_message;
 };
 
 }  // namespace homepi::usb_devices

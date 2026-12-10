@@ -1,4 +1,5 @@
 import { AudioBottomNav } from "@/components/audio/audio-bottom-nav.js";
+import { AudioFaultBanner } from "@/components/audio/audio-fault-banner.js";
 import { RecentTrackRow } from "@/components/home/recent-track-row.js";
 import { useAudioModule } from "@/hooks/audio-module-provider.js";
 import { usePlayHistory } from "@/hooks/use-play-history.js";
@@ -30,6 +31,7 @@ export function HomePage(): React.JSX.Element {
   return (
     <main className="mx-auto max-w-4xl px-4 pt-8 pb-28">
       <AudioBottomNav asLinks />
+      {audioState.snapshotHydrated ? <AudioFaultBanner snapshot={audioState.snapshot} /> : null}
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-foreground">Recently played</h1>
         <p className="mt-1 text-sm text-muted-foreground">Last 20 tracks</p>

@@ -40,6 +40,10 @@ export interface PcmRouterSnapshotPayload {
   profileRevision?: number;
   profileSource?: string;
   audioBridgeState?: string;
+  /** True after the owner zone has produced no samples for the stall window. */
+  playbackStalled?: boolean;
+  /** Zone whose samples stopped. Zero when nothing is latched. */
+  playbackStallZone?: number;
   stats?: {
     captureXruns: number;
     playbackXruns: number;
@@ -172,6 +176,9 @@ export class PcmRouterClient {
                 typeof p.profileSource === "string" ? p.profileSource : undefined,
               audioBridgeState:
                 typeof p.audioBridgeState === "string" ? p.audioBridgeState : undefined,
+              playbackStalled: p.playbackStalled === true,
+              playbackStallZone:
+                typeof p.playbackStallZone === "number" ? p.playbackStallZone : 0,
               stats:
                 typeof p.stats === "object" && p.stats !== null
                   ? {

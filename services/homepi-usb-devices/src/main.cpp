@@ -8,6 +8,11 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <vector>
+
+#include <spawn.h>
+#include <sys/wait.h>
+extern char** environ;
 
 #include <sqlite3.h>
 
@@ -19,6 +24,8 @@
 #include "homepi/usb-devices/alsa-capability-probe.hpp"
 #include "homepi/usb-devices/config-loader.hpp"
 #include "homepi/usb-devices/device-scanner.hpp"
+#include "homepi/usb-devices/host-recovery.hpp"
+#include "homepi/usb-devices/json-utils.hpp"
 #include "homepi/usb-devices/post-assignment-hook.hpp"
 #include "homepi/usb-devices/udev-monitor.hpp"
 #include "homepi/usb-devices/service-health-emitter.hpp"
@@ -35,6 +42,131 @@ homepi::usb_devices::ArtifactWriter* g_artifacts = nullptr;
 homepi::usb_devices::AudioProfileService* g_audio_profiles = nullptr;
 homepi::usb_devices::UnixApiServer* g_server = nullptr;
 homepi::usb_devices::ServiceConfig g_config;
+homepi::logging::Logger* g_logger = nullptr;
+
+void emit_health_event(const std::string& event_name, const std::string& correlation_id);
+homepi::usb_devices::PrimaryAudioRecovery g_primary_recovery;
+std::mutex g_recovery_mutex;
+
+/**
+ * Runs the one-shot xHCI reset helper.
+ * @param host Platform name such as xhci-hcd.0.
+ * @return Process exit code, or -1 when the helper could not be started.
+ */
+int run_host_reset(const std::string& host) {
+  const char* script = "/opt/homepi/services/usb-devices/scripts/reset-usb-host.sh";
+  char* argv[] = {const_cast<char*>("sudo"), const_cast<char*>("-n"), const_cast<char*>(script),
+                  const_cast<char*>(host.c_str()), nullptr};
+  pid_t pid = 0;
+  if (posix_spawnp(&pid, "sudo", nullptr, nullptr, argv, environ) != 0) {
+    return -1;
+  }
+  int status = 0;
+  if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status)) {
+    return -1;
+  }
+  return WEXITSTATUS(status);
+}
+
+/**
+ * Finds the assigned speaker in a scan.
+ * @param scanned Devices currently on the bus.
+ * @param device_id Assigned primary audio id.
+ * @param present Set true when that id is in the scan.
+ * @param host_name Set to the xHCI name when the path contains one.
+ */
+void find_primary_audio(const std::vector<homepi::usb_devices::UsbDevice>& scanned,
+                        const std::string& device_id, bool& present, std::string& host_name) {
+  present = false;
+  host_name.clear();
+  for (const auto& device : scanned) {
+    if (device.device_id != device_id) {
+      continue;
+    }
+    present = device.present;
+    host_name = homepi::usb_devices::host_name_from_devpath(device.devpath);
+    return;
+  }
+}
+
+/**
+ * Stores the speaker-cable sentence under the state lock.
+ * @param message Empty clears the fault.
+ * @param assigned True when a primary speaker role exists.
+ * @param present True when that speaker is on the bus.
+ */
+void set_primary_message(const std::string& message, bool assigned, bool present) {
+  std::lock_guard lock(g_state_mutex);
+  g_health.user_message = message;
+  g_health.primary_audio_assigned = assigned;
+  g_health.primary_audio_present = present;
+}
+
+/**
+ * Applies one speaker-cable decision. Reset runs off the scan path and never repeats
+ * the same absence.
+ * @param decision Result of PrimaryAudioRecovery::on_scan.
+ * @param assigned True when a primary speaker is assigned.
+ * @param present True when that speaker is on the bus.
+ */
+void apply_primary_decision(const homepi::usb_devices::HostRecoveryDecision& decision,
+                            bool assigned, bool present) {
+  using homepi::usb_devices::HostRecoveryAction;
+  switch (decision.action) {
+    case HostRecoveryAction::None:
+    case HostRecoveryAction::NoteRecovered:
+      return;
+    case HostRecoveryAction::NoteUnplugged:
+      set_primary_message(
+          "The speaker USB cable is unplugged. HomePi already handled this disconnect.",
+          assigned, present);
+      return;
+    case HostRecoveryAction::NoteExhausted:
+      set_primary_message(
+          "The speaker USB controller failed again before it stayed up. Leave the cable "
+          "connected for a minute before another automatic reset.",
+          assigned, present);
+      if (g_logger != nullptr) {
+        g_logger->log(homepi::logging::LogLevel::ERROR, "usb.devices", "usb_reset_exhausted",
+                      "hotplug", "Speaker USB reset budget is exhausted");
+      }
+      return;
+    case HostRecoveryAction::ResetHost: {
+      set_primary_message(
+          "The speaker USB controller stopped. HomePi is resetting that USB port once.",
+          assigned, present);
+      const std::string host = decision.host_name;
+      if (g_logger != nullptr) {
+        g_logger->log(homepi::logging::LogLevel::WARN, "usb.devices", "usb_host_reset", "hotplug",
+                      "Resetting speaker USB controller once",
+                      "{\"host\":\"" + homepi::usb_devices::json_escape(host) + "\"}");
+      }
+      std::thread([host, assigned]() {
+        const int code = run_host_reset(host);
+        if (code == 3) {
+          std::lock_guard lock(g_recovery_mutex);
+          g_primary_recovery.cancel_reset();
+          set_primary_message(
+              "The speaker USB cable is unplugged. HomePi does not reset the port for a "
+              "normal unplug.",
+              assigned, false);
+          if (g_logger != nullptr) {
+            g_logger->log(homepi::logging::LogLevel::INFO, "usb.devices", "usb_unplugged",
+                          "hotplug", "Speaker USB cable is unplugged");
+          }
+          emit_health_event("assignments_degraded", "hotplug");
+          return;
+        }
+        if (code != 0 && g_logger != nullptr) {
+          g_logger->log(homepi::logging::LogLevel::ERROR, "usb.devices", "usb_host_reset_failed",
+                        "hotplug", "Speaker USB reset failed and will not be retried",
+                        "{\"code\":" + std::to_string(code) + "}");
+        }
+      }).detach();
+      return;
+    }
+  }
+}
 
 void emit_health_event(const std::string& event_name, const std::string& correlation_id) {
   if (g_server == nullptr) {
@@ -91,13 +223,35 @@ void refresh_devices() {
     }
     g_artifacts->regenerate(assignments, devices);
 
-    std::lock_guard lock(g_state_mutex);
-    g_health.connected_device_count = static_cast<int>(scanned.size());
-    g_health.assignments_degraded =
-        homepi::usb_devices::AssignmentRepository::assignments_degraded(assignments, devices);
-    g_health.last_scan_at = "now";
-    emit_health_event(
-        g_health.assignments_degraded ? "assignments_degraded" : "assignments_recovered", "hotplug");
+    bool primary_assigned = false;
+    bool primary_present = false;
+    std::string host_name;
+    if (assignments.audio_primary.has_value()) {
+      primary_assigned = true;
+      find_primary_audio(scanned, *assignments.audio_primary, primary_present, host_name);
+    }
+    homepi::usb_devices::HostRecoveryDecision decision;
+    {
+      std::lock_guard lock(g_recovery_mutex);
+      decision = g_primary_recovery.on_scan(primary_present, host_name,
+                                            std::chrono::steady_clock::now());
+    }
+    bool degraded = false;
+    {
+      std::lock_guard lock(g_state_mutex);
+      g_health.connected_device_count = static_cast<int>(scanned.size());
+      g_health.assignments_degraded =
+          homepi::usb_devices::AssignmentRepository::assignments_degraded(assignments, devices);
+      g_health.primary_audio_assigned = primary_assigned;
+      g_health.primary_audio_present = primary_present;
+      g_health.last_scan_at = "now";
+      if (primary_present) {
+        g_health.user_message.clear();
+      }
+      degraded = g_health.assignments_degraded;
+    }
+    apply_primary_decision(decision, primary_assigned, primary_present);
+    emit_health_event(degraded ? "assignments_degraded" : "assignments_recovered", "hotplug");
   } catch (const std::exception& ex) {
     std::cerr << "refresh_devices failed: " << ex.what() << "\n";
   }
@@ -128,6 +282,7 @@ int main(int argc, char* argv[]) {
                              : homepi::logging::LogLevel::INFO;
 
   homepi::logging::Logger logger(g_config.service, log_level);
+  g_logger = &logger;
   logger.log(log_level, "core.runtime", "lifecycle_starting", "startup",
              "homepi-usb-devices starting");
 

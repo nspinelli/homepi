@@ -83,6 +83,14 @@ export interface UsbDevicesHealth {
   assignmentsDegraded: boolean;
   /** ISO timestamp of last scan or null. */
   lastScanAt: string | null;
+  /** True when a primary speaker role is assigned. */
+  primaryAudioAssigned?: boolean;
+  /** True when that speaker is on the bus. */
+  primaryAudioPresent?: boolean;
+  /** Sentence for the audio page. Empty when the speaker is present. */
+  userMessage?: string;
+  /** healthy, degraded, or offline. */
+  status?: string;
 }
 
 /**

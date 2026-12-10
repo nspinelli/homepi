@@ -302,6 +302,43 @@ export async function resolveServiceSocketPath(
 }
 
 /**
+ * Reads domain degradation from a getHealth payload.
+ * Native services put `status`, `degraded`, `assignmentsDegraded`, and `userMessage`
+ * inside `data`, so a string conversion of that object is not a status.
+ * @param legacy - Socket response body.
+ * @returns Whether the domain is degraded and the sentence to show.
+ */
+export function readDomainHealth(legacy: {
+  status?: unknown;
+  data?: unknown;
+  userMessage?: unknown;
+}): { degraded: boolean; userMessage?: string } {
+  const data =
+    typeof legacy.data === "object" && legacy.data !== null
+      ? (legacy.data as Record<string, unknown>)
+      : null;
+  const status =
+    typeof data?.status === "string"
+      ? data.status
+      : typeof legacy.status === "string"
+        ? legacy.status
+        : "";
+  const degraded =
+    status.includes("degraded") ||
+    data?.degraded === true ||
+    data?.assignmentsDegraded === true;
+  const nested =
+    typeof data?.userMessage === "string" && data.userMessage.trim().length > 0
+      ? data.userMessage
+      : undefined;
+  const top =
+    typeof legacy.userMessage === "string" && legacy.userMessage.trim().length > 0
+      ? legacy.userMessage
+      : undefined;
+  return { degraded, userMessage: nested ?? top };
+}
+
+/**
  * Probes a service command socket for domain health when available.
  * @param entry - Registry service entry.
  * @returns Domain and readiness layers plus optional messages.
@@ -343,12 +380,12 @@ async function probeServiceDomain(entry: ServiceRegistryEntry): Promise<{
     });
 
     if (legacy.ok === true) {
-      const status = String(legacy.status ?? legacy.data ?? "healthy");
-      if (status.includes("degraded")) {
+      const domainHealth = readDomainHealth(legacy);
+      if (domainHealth.degraded) {
         return {
           readiness: "ready",
           domain: "missing_device",
-          userMessage: String(legacy.userMessage ?? `${entry.name} is degraded.`),
+          userMessage: domainHealth.userMessage ?? `${entry.name} is degraded.`,
         };
       }
       return { readiness: "ready", domain: "ready" };

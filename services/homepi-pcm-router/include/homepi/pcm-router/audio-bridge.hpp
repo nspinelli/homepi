@@ -50,6 +50,20 @@ class AudioBridge {
   void apply_zone_modes(const std::array<ZoneCaptureMode, kMaxZones + 1>& modes);
   void set_playback_owner(int zone_id);
   int playback_owner() const;
+
+  /**
+   * Returns a zone that has been the playback owner with no copied frames for 8 seconds.
+   * The notice is one-shot until frames are copied for that zone. An owner bounce
+   * through zero does not clear the latch.
+   * @return Zone id, or 0 when there is no new stall.
+   */
+  int take_stall_notice();
+
+  /**
+   * Zone whose missing samples are latched, or 0.
+   * @return Latched zone id.
+   */
+  int playback_stall_zone() const;
   int handoff_source_zone() const;
   void clear_zone_ring(int zone_id);
   bool zone_recently_buffered(int zone_id, int64_t within_ms) const;
@@ -88,6 +102,7 @@ class AudioBridge {
 
   void capture_loop(int zone_index);
   void playback_loop();
+  void note_playback_stall(int owner);
   bool prepare_playback_config(const ActiveAudioConfig& config);
   void close_all_captures();
   void close_playback_device();
@@ -106,6 +121,11 @@ class AudioBridge {
   std::array<std::atomic<ZoneCaptureMode>, kMaxZones + 1> zone_modes_{};
   std::array<ZoneCaptureSlot, kMaxZones + 1> capture_slots_{};
   std::atomic<int> playback_owner_{0};
+  std::atomic<int> stall_latched_zone_{0};
+  std::atomic<int> stall_notify_zone_{0};
+  std::atomic<int> stall_watch_zone_{0};
+  std::atomic<int64_t> stall_since_ms_{0};
+  std::atomic<uint64_t> stall_baseline_frames_{0};
   std::atomic<int> handoff_source_zone_{0};
   std::atomic<int64_t> owner_handoff_at_ms_{0};
   std::atomic<bool> dac_idle_requested_{false};

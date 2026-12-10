@@ -10,6 +10,7 @@ pkg_check_modules(UDEV REQUIRED libudev)
 find_package(SQLite3 REQUIRED)
 find_package(Threads REQUIRED)
 
+set(HOMEPI_RUNTIME_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../core/runtime/cpp")
 set(HOMEPI_LOGGING_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../core/logging/cpp")
 set(HOMEPI_STORAGE_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../core/storage/cpp")
 set(HOMEPI_EVENTS_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../core/events/cpp")
@@ -34,10 +35,12 @@ add_executable(homepi-usb-devices
   src/audio-profile-writer.cpp
   src/audio-profile-service.cpp
   src/usb-event-emitter.cpp
+  src/host-recovery.cpp
 )
 
 target_include_directories(homepi-usb-devices PRIVATE
   include
+  ${HOMEPI_RUNTIME_CPP}/include
   ${HOMEPI_LOGGING_CPP}/include
   ${HOMEPI_STORAGE_CPP}/include
   ${HOMEPI_EVENTS_CPP}/include
@@ -58,3 +61,12 @@ target_link_directories(homepi-usb-devices PRIVATE ${ALSA_LIBRARY_DIRS})
 target_compile_options(homepi-usb-devices PRIVATE -Wall -Wextra -Wpedantic)
 
 install(TARGETS homepi-usb-devices RUNTIME DESTINATION bin)
+
+enable_testing()
+add_executable(homepi-usb-host-recovery-test tests/host-recovery-test.cpp src/host-recovery.cpp)
+target_include_directories(homepi-usb-host-recovery-test PRIVATE
+  include
+  ${HOMEPI_RUNTIME_CPP}/include
+)
+target_compile_options(homepi-usb-host-recovery-test PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME host-recovery COMMAND homepi-usb-host-recovery-test)

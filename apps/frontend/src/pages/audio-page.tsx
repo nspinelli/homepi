@@ -20,6 +20,7 @@ import {
   AudioZonesGridSkeleton,
 } from "@/components/audio/audio-page-skeletons.js";
 import { AUDIO_SECTION_TABS, audioSectionFromSearch } from "@/components/audio/audio-section-tabs.js";
+import { AudioFaultBanner } from "@/components/audio/audio-fault-banner.js";
 import { AudioBottomNav } from "@/components/audio/audio-bottom-nav.js";
 import { SourceCard } from "@/components/audio/source-card.js";
 import { SourceEditSheet } from "@/components/audio/source-edit-sheet.js";
@@ -227,6 +228,7 @@ export function AudioPage(): React.JSX.Element {
             subtitle={headerSubtitle}
             actions={headerActions}
           />
+          {state.snapshotHydrated ? <AudioFaultBanner snapshot={state.snapshot} /> : null}
           {state.error ? (
             <p className="-mt-2 mb-6 text-sm text-destructive" role="alert">
               {state.error}

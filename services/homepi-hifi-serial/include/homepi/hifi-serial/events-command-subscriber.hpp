@@ -27,6 +27,13 @@ class EventsCommandSubscriber {
   /** Stops the broker client loop. */
   void stop();
 
+  /**
+   * Publishes one NDJSON envelope on the broker connection.
+   * @param line Complete event line without a trailing newline requirement.
+   * @return True when the broker accepted the line.
+   */
+  bool publish(const std::string& line);
+
  private:
   void handle_event_line(const std::string& line);
 

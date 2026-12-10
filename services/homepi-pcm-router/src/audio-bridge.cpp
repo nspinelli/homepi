@@ -500,6 +500,44 @@ void AudioBridge::capture_loop(int zone_index) {
   slot.running.store(false);
 }
 
+void AudioBridge::note_playback_stall(int owner) {
+  constexpr int64_t kStallMs = 8000;
+  const int64_t now = steady_now_ms();
+  const uint64_t copied = stats_.frames_copied;
+  if (owner < 1) {
+    stall_watch_zone_.store(0);
+    return;
+  }
+  if (copied > stall_baseline_frames_.load()) {
+    stall_baseline_frames_.store(copied);
+    stall_since_ms_.store(now);
+    stall_watch_zone_.store(owner);
+    if (stall_latched_zone_.load() == owner) {
+      stall_latched_zone_.store(0);
+    }
+    return;
+  }
+  if (stall_latched_zone_.load() == owner) {
+    stall_watch_zone_.store(owner);
+    return;
+  }
+  if (stall_watch_zone_.load() != owner) {
+    stall_watch_zone_.store(owner);
+    stall_since_ms_.store(now);
+    stall_baseline_frames_.store(copied);
+    return;
+  }
+  const int64_t since = stall_since_ms_.load();
+  if (since > 0 && now - since >= kStallMs) {
+    stall_latched_zone_.store(owner);
+    stall_notify_zone_.store(owner);
+  }
+}
+
+int AudioBridge::take_stall_notice() { return stall_notify_zone_.exchange(0); }
+
+int AudioBridge::playback_stall_zone() const { return stall_latched_zone_.load(); }
+
 void AudioBridge::playback_loop() {
   std::vector<uint8_t> buffer(config_.period_frames * bytes_per_frame_);
   std::vector<uint8_t> silence(config_.period_frames * bytes_per_frame_, 0);
@@ -516,6 +554,7 @@ void AudioBridge::playback_loop() {
       }
     }
     const int owner = playback_owner_.load();
+    note_playback_stall(owner);
     const uint64_t revision = routing_revision_.load(std::memory_order_relaxed);
     if (owner < 1 || owner > config_.zone_count) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));

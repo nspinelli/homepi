@@ -49,7 +49,7 @@ void EventsCommandSubscriber::start() {
   client_ = std::make_unique<homepi::events::EventsClient>(config_.events_socket, config_.service);
   client_->start(
       {"modules.hifi.command"},
-      {"modules.hifi.command_status"},
+      {"modules.hifi.command_status", "modules.hifi.link"},
       [this](const std::string& line) { handle_event_line(line); });
 }
 
@@ -58,6 +58,13 @@ void EventsCommandSubscriber::stop() {
     client_->stop();
     client_.reset();
   }
+}
+
+bool EventsCommandSubscriber::publish(const std::string& line) {
+  if (!client_) {
+    return false;
+  }
+  return client_->publish(line);
 }
 
 void EventsCommandSubscriber::handle_event_line(const std::string& line) {

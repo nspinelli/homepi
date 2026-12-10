@@ -58,7 +58,8 @@ install_files() {
     "${SERVICE_ROOT}/scripts/deploy-udev-rules.sh" \
     "${SERVICE_ROOT}/scripts/deploy-audio-modprobe.sh" \
     "${SERVICE_ROOT}/scripts/apply-primary-audio-alsa.sh" \
-    "${SERVICE_ROOT}/scripts/post-assignment-hook.sh"
+    "${SERVICE_ROOT}/scripts/post-assignment-hook.sh" \
+    "${SERVICE_ROOT}/scripts/reset-usb-host.sh"
 
   install -d -m 0755 "${RUNTIME_ROOT}/state"
   install -d -m 0755 "${RUNTIME_ROOT}/generated"

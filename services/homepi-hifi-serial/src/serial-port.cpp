@@ -1,6 +1,7 @@
 #include "homepi/hifi-serial/serial-port.hpp"
 
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -16,8 +17,10 @@ bool SerialPort::open(const std::string& path, int baud_rate) {
   close();
   fd_ = ::open(path.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
   if (fd_ < 0) {
+    path_.clear();
     return false;
   }
+  path_ = path;
 
   termios tty{};
   if (tcgetattr(fd_, &tty) != 0) {
@@ -54,6 +57,7 @@ bool SerialPort::open(const std::string& path, int baud_rate) {
 
 void SerialPort::close() {
   reader_running_.store(false);
+  path_.clear();
   if (fd_ >= 0) {
     ::close(fd_);
     fd_ = -1;
@@ -64,6 +68,17 @@ void SerialPort::close() {
 }
 
 bool SerialPort::is_open() const { return fd_ >= 0; }
+
+bool SerialPort::endpoint_live() const {
+  if (fd_ < 0) {
+    return false;
+  }
+  struct stat info {};
+  if (fstat(fd_, &info) != 0) {
+    return false;
+  }
+  return info.st_nlink > 0;
+}
 
 bool SerialPort::write_bytes(const std::string& data) {
   if (fd_ < 0) {
